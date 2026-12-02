@@ -69,3 +69,10 @@ Las dirige `assets/js/inicio.js` (clásico, en `<head>`; decide y pone `js-entra
 - **Texto.** El original nunca se modifica: bajo `js-escenas` está en `opacity: 0` hasta que su bandera (`esc-1`, `esc-2`, `esc-3` en la sección) se arma. Mientras corre, el texto aparece en una copia `aria-hidden` (misma caja y tipografía, cortada en letras o palabras) dentro de `.cursores-seccion`, que se quita al terminar. Si la copia no mide igual que el original, se revela el bloque entero.
 - **Respaldo.** `inicio.js` quita `js-escenas` a los 4 s si `main.js` no puso `escenas-activa`.
 
+
+### Escenas: sombra, composición y hero (#41, segunda ronda)
+
+- **Sombra.** Bajo `js-escenas` (y solo con movimiento normal y en pantalla) el texto, las marcas, la línea y los bordes de una escena pendiente se ven siempre a `--esc-sombra` (0.18); la película los «entinta» (la línea con una copia `.esc-tinta`). Nunca hay bloque vacío.
+- **Composición.** `escenas.js` mide al cargar/redimensionar y reparte el aire sobrante con márgenes reales (`.esc-sup`, `.esc-inf`) y `scroll-margin-top` (`--esc-m`) en las anclas (`.esc-ancla`); queda aplicada (`esc-compuesta`) aunque «Saltar» apague las escenas. En celular elige k (etapas que caben con el título); el resto va con «Otros sistemas» en la segunda escena.
+- **Hero.** El titular (LCP) no se toca; el párrafo, los botones, la firma y el texto de la hoja están en sombra bajo `js-entrada` (`-webkit-text-fill-color`) y los cursores los escriben con una copia `aria-hidden` dentro de `.entrada`. La entrada dura 4 s como máximo.
+- Grabadores: `scripts/pruebas/grabar-escena.mjs` y `scripts/pruebas/grabar-hero.mjs`.
