@@ -38,8 +38,9 @@ async function sonda(page) {
 /* Y (en la ventana) de un elemento. */
 const yDe = (page, sel) => page.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().top ?? 1e9, sel);
 
-async function convertir(webm, mp4) {
-  execFileSync("/usr/bin/ffmpeg", ["-y", "-loglevel", "error", "-i", webm, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-crf", "20", mp4]);
+/* MP4 H.264 liviano (< 4.5 MB por video): 30 fps, ancho máximo `ancho` px y CRF alto (el texto sigue legible). */
+async function convertir(webm, mp4, ancho) {
+  execFileSync("/usr/bin/ffmpeg", ["-y", "-loglevel", "error", "-i", webm, "-vf", `fps=30,scale='min(${ancho},iw)':-2`, "-c:v", "libx264", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", mp4]);
 }
 
 async function grabarEscritorio(nav, url) {
@@ -59,22 +60,22 @@ async function grabarEscritorio(nav, url) {
   };
   const hasta = async (sel, objetivo) => rueda(Math.max(0, (await yDe(page, sel)) - objetivo)); // baja hasta que el elemento quede ~ en `objetivo` px
   await hasta("#sistemas h2", 300);
-  await espera(5200); // acomoda + película (3.5 s)
+  await espera(6000); // acomoda + película (3.5 s)
   // Para salir de una escena el imán de proximidad pide un empujón mayor que una muesca de 110 px (con muescas sueltas la devuelve a su sitio): 220 px por paso.
   if (process.env.DEPURAR) console.log("antes de la lista", await page.evaluate(() => [scrollY, document.querySelector(".sistemas__titulo").getBoundingClientRect().top]));
   await rueda((await yDe(page, ".sistemas__titulo")) - 150, 220, 50);
   if (process.env.DEPURAR) console.log("después", await page.evaluate(() => [scrollY, document.querySelector(".sistemas__titulo").getBoundingClientRect().top]));
   await espera(5200);
   // Un poco más abajo: el resto sigue como antes.
-  await rueda(1500, 220, 50);
-  await espera(2500);
+  await rueda(1500, 110, 100); // el resto de la página se arma como antes
+  await espera(5000);
   // Hacia arriba: lo armado se queda armado.
-  await rueda(-2700, 220, 50);
-  await espera(2800);
+  await rueda(-2700, 110, 70);
+  await espera(4500);
   const log = await sonda(page);
   await ctx.close();
   const webm = fs.readdirSync(dir).find((f) => f.endsWith(".webm"));
-  await convertir(path.join(dir, webm), path.join(salida, "escena-sistemas-escritorio.mp4"));
+  await convertir(path.join(dir, webm), path.join(salida, "escena-sistemas-escritorio.mp4"), 1280);
   return log;
 }
 
@@ -136,7 +137,7 @@ async function grabarCelular(nav, url) {
   const log = await sonda(page);
   await ctx.close();
   const webm = fs.readdirSync(dir).find((f) => f.endsWith(".webm"));
-  await convertir(path.join(dir, webm), path.join(salida, "escena-sistemas-celular.mp4"));
+  await convertir(path.join(dir, webm), path.join(salida, "escena-sistemas-celular.mp4"), 780);
   return log;
 }
 
