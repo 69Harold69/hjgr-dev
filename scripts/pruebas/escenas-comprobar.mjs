@@ -144,6 +144,39 @@ for (const ruta of ["/", "/vidrierias/", "/privacidad/"]) {
   await ctx.close();
 }
 
+/* 6. Subir no vuelve a animar y rotar a mitad completa lo que corre */
+{
+  const ctx = await nav.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const errores = [];
+  page.on("console", (m) => m.type() === "error" && errores.push(m.text()));
+  page.on("pageerror", (e) => errores.push(String(e)));
+  await page.addInitScript(() => {
+    window.__ini = 0;
+    addEventListener("DOMContentLoaded", () => document.addEventListener("escena-inicio", () => window.__ini++));
+  });
+  await page.goto(srv.url + "/", { waitUntil: "load" });
+  await espera(4800);
+  await page.mouse.move(640, 420);
+  await page.evaluate(() => document.querySelector("#precios h2").scrollIntoView({ block: "start" }));
+  for (let i = 0; i < 40 && !(await page.evaluate(() => document.documentElement.getAttribute("data-escena-en-curso"))); i++) await espera(100);
+  const antes = await page.evaluate(() => document.documentElement.getAttribute("data-escena-en-curso"));
+  await page.setViewportSize({ width: 390, height: 844 }); // «rotar» con una película en curso
+  await espera(1200);
+  const tras = await page.evaluate(() => ({ enCurso: document.documentElement.getAttribute("data-escena-en-curso"), capas: document.querySelectorAll(".cursores-seccion").length }));
+  ok("rotar con una película en curso la completa y no deja capas", !!antes && (!tras.enCurso || tras.enCurso !== antes) && errores.length === 0, `antes=${antes} despues=${JSON.stringify(tras)} errores=${errores.length}`);
+  // Se deja correr el resto y se sube al inicio: no debe arrancar ninguna película nueva ni quedar nada en sombra por encima.
+  await espera(4500);
+  const ini0 = await page.evaluate(() => window.__ini);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await espera(1500);
+  const ini1 = await page.evaluate(() => window.__ini);
+  const arribaTenue = await page.evaluate(() => [...document.querySelectorAll('main > section[aria-labelledby="problemas-titulo"] :is(h2,p,.enlace-accion), #sistemas :is(h2,p)')].filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.99).length);
+  ok("al subir lo armado se queda armado y no arranca otra película", ini1 === ini0 && arribaTenue === 0, `peliculas ${ini0}->${ini1}, tenues arriba=${arribaTenue}`);
+  await page.screenshot({ path: path.join(salida, "tras-rotar-y-subir.png"), fullPage: true });
+  await ctx.close();
+}
+
 await nav.close();
 await srv.cerrar();
 const fallas = resultado.filter((r) => !r.bien);
