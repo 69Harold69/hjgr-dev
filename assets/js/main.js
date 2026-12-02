@@ -1073,8 +1073,13 @@ apagar = () => {
   if (alApagar) alApagar();
   apagarSecciones();
 };
+// Si las escenas no arrancan, nada queda oculto: sale js-escenas y la sección se da por armada (el motor de arriba ya no la atiende).
+const escenasFallo = () => {
+  html.classList.remove("js-escenas", "escenas-activa");
+  document.getElementById("sistemas")?.classList.add("armada");
+};
 if (html.classList.contains("js-escenas")) {
-  import("./escenas.js?v=3e113db52c")
+  import("./escenas.js?v=2c69bff15d")
     .then((m) => {
       alApagar = m.iniciarEscenas({
         crearCursor,
@@ -1085,9 +1090,9 @@ if (html.classList.contains("js-escenas")) {
         estaApagado: () => apagado,
         apagarTodo: () => apagar(),
       });
-      if (!alApagar) html.classList.remove("js-escenas");
+      if (!alApagar) escenasFallo();
     })
-    .catch(() => html.classList.remove("js-escenas", "escenas-activa"));
+    .catch(escenasFallo);
 }
 // Si el visitante activa «reducir movimiento» a mitad de la visita, se apaga todo como con «Saltar»: los estilos de los
 // cursores solo existen sin movimiento reducido, así que una animación en curso dejaría cursores sin estilo y un salto de layout.

@@ -58,3 +58,14 @@ Las dirige `assets/js/inicio.js` (clásico, en `<head>`; decide y pone `js-entra
 - Respaldos: si a los 4 s `main.js` no puso `secciones-activa`, `inicio.js` quita `js-secciones` y todo queda armado; si `main.js` falla, él mismo la quita. Si el visitante activa «reducir movimiento» a mitad de la visita, `main.js` apaga todo como con «Saltar».
 - Solo `transform`, `opacity` y `clip-path`; las animaciones se crean con la Web Animations API (también sobre pseudo-elementos), no con `style`, así que la CSP no se toca. No hay memoria de visitas (ni `localStorage` ni cookies).
 - `.entrada` (cursores del hero), `.cursores-seccion`, `.cursor`, `.cursor__rol`, `.entrada__todos` y `.entrada__saltar` los crea el JS y los quita al terminar.
+
+## Escenas de #sistemas (#41)
+
+`#sistemas` ya no la arma el motor de secciones: la dirige `assets/js/escenas.js` (se carga desde `main.js` con `import()` y, si falla, la sección queda armada). Es la primera de las secciones que pasarán a «escenas»; el resto sigue con el motor de arriba.
+
+- **Imán (solo CSS).** Con `escenas-activa` en `<html>` (la pone el JS; solo con movimiento normal y en pantalla): `scroll-snap-type: y proximity` y `scroll-snap-align: start` únicamente en el `h2`, en el título «Otros sistemas…» y, en celular (≤ 767.98 px), en la etapa 4. `scroll-padding-top` (ya existente) deja libre la barra. No hay `scroll-snap-stop` ni JS que mueva el scroll. Escenas: escritorio = título + entrada + las seis etapas, y la lista; celular = título + entrada + etapas 1-3, etapas 4-6, y la lista.
+- **Arranque.** La película solo corre con la escena acomodada: `scrollend` (o 140 ms sin scroll) con su ancla a ±30 px de `scroll-padding-top` y ≥ 60 % de su tramo a la vista; sin imán que la acomode, tras 450 ms quieto si ≥ 75 % está a la vista y su ancla está en la mitad de arriba. Una escena que se pasa de largo (o que sale de pantalla mientras corre) se completa al instante; al cambiar de tamaño, con foco dentro, «Saltar» o Escape también (Saltar y Escape además apagan el imán en esa carga).
+- **Película fija.** 3.5 s (≥ 768 px) y 3 s (celular), con máximo 3 y 2 cursores. Títulos letra por letra, párrafos palabra por palabra, líneas y marcas como en las demás secciones.
+- **Texto.** El original nunca se modifica: bajo `js-escenas` está en `opacity: 0` hasta que su bandera (`esc-1`, `esc-2`, `esc-3` en la sección) se arma. Mientras corre, el texto aparece en una copia `aria-hidden` (misma caja y tipografía, cortada en letras o palabras) dentro de `.cursores-seccion`, que se quita al terminar. Si la copia no mide igual que el original, se revela el bloque entero.
+- **Respaldo.** `inicio.js` quita `js-escenas` a los 4 s si `main.js` no puso `escenas-activa`.
+
