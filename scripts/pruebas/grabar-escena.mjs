@@ -92,33 +92,44 @@ async function grabarCelular(nav, url) {
   const cdp = await ctx.newCDPSession(page);
   await page.goto(url + ruta, { waitUntil: "load" });
   await espera(4800);
-  // Un gesto táctil real (con inercia y su imán): distancia en px hacia abajo, velocidad moderada.
-  const gesto = async (px, velocidad = 700) => {
-    await cdp.send("Input.synthesizeScrollGesture", { x: 195, y: 600, yDistance: -px, speed: velocidad, gestureSourceType: "touch", preventFling: false });
+  // Un gesto táctil real (toque, arrastre y suelta, con la inercia del navegador y su imán), por CDP. Se usa Input.dispatchTouchEvent y no
+  // Input.synthesizeScrollGesture porque en este Chromium sin pantalla esa llamada manda el toque pero no desplaza nada (se comprobó en una página en blanco).
+  // px > 0 baja (el dedo sube); velocidad en px/s al soltar (moderada: ~900).
+  const gesto = async (px, velocidad = 900) => {
+    const dir = Math.sign(px);
+    const largo = Math.min(Math.abs(px), 640);
+    const y0 = dir > 0 ? 770 : 120;
+    const cuadro = 16;
+    const pasos = Math.max(3, Math.round(largo / ((velocidad * cuadro) / 1000)));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: y0 }] });
+    for (let i = 1; i <= pasos; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: y0 - dir * (largo * i) / pasos }] });
+      await espera(cuadro);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
-  const hasta = async (sel, objetivo, px = 220) => {
-    for (let i = 0; i < 60; i++) {
-      const y = await yDe(page, sel);
-      if (y <= objetivo) break;
-      const falta = y - objetivo;
-      await gesto(Math.min(px, Math.max(60, falta)));
-      await espera(260);
+  // Baja con gestos de hasta `max` px hasta dejar el elemento a `objetivo` px del borde de arriba (soltando cerca: el imán acomoda el resto).
+  const hasta = async (sel, objetivo, max = 450) => {
+    for (let i = 0; i < 14; i++) {
+      const falta = (await yDe(page, sel)) - objetivo;
+      if (falta <= 12) break;
+      await gesto(Math.min(max, falta));
+      await espera(300);
     }
   };
-  await hasta("#sistemas h2", 260);
-  await espera(4800); // etapas 1-3
-  await gesto(520);
-  await espera(600);
-  await hasta(".proceso__etapa:nth-child(4)", 200, 160);
-  await espera(4500); // etapas 4-6
-  await gesto(560);
-  await espera(600);
-  await hasta(".sistemas__titulo", 220, 160);
-  await espera(4500); // lista
-  await gesto(700);
-  await espera(1800);
-  for (let i = 0; i < 6; i++) {
-    await cdp.send("Input.synthesizeScrollGesture", { x: 195, y: 300, yDistance: 420, speed: 800, gestureSourceType: "touch" });
+  await hasta("#sistemas h2", 230);
+  await espera(4800); // título, entrada y etapas 1-3
+  await hasta(".proceso__etapa:nth-child(4)", 120, 300);
+  await espera(4500); // etapas 4-6 (la línea vertical completa)
+  await hasta(".sistemas__titulo", 120, 300);
+  await espera(4500); // la lista
+  await gesto(500);
+  await espera(2000);
+  await gesto(500);
+  await espera(2000);
+  // Hacia arriba: lo armado se queda armado.
+  for (let i = 0; i < 4; i++) {
+    await gesto(-450);
     await espera(500);
   }
   await espera(2500);

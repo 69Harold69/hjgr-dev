@@ -103,7 +103,11 @@ function secuenciaEtapas(h, def) {
   const todas = etapas(h.sec);
   const marcas = lis.map((li) => $(li, ".proceso__marca"));
   const raya = $(h.sec, ".proceso__linea");
-  const L = h.r(raya);
+  // La línea está escalada a 0 mientras se arma: su caja real sale de offsetTop/Left (que ignoran transform), no de getBoundingClientRect.
+  const P = h.r($(h.sec, ".proceso"));
+  const L = { l: P.l + raya.offsetLeft, t: P.t + raya.offsetTop, w: raya.offsetWidth, h: raya.offsetHeight };
+  L.cx = L.l + L.w / 2;
+  L.cy = L.t + L.h / 2;
   const vertical = chico;
   const tableta = !chico && esTableta();
   const conTitulo = def.conTitulo ?? true;
@@ -348,11 +352,14 @@ function crearPelicula(api, sec, def, { rapido }) {
       capa.append(cur.el);
       cursores.push(cur);
       const kf = [];
+      const kfEtiqueta = []; // la etiqueta pasa a la izquierda de la flecha cuando se saldría de la sección por la derecha
+      const anchoEt = cur.etiqueta.offsetWidth;
       let ult = -Infinity;
       const mete = (t, x, y, o) => {
         const tt = Math.max(ult + 0.01, clamp(t, 0, D));
         ult = tt;
         kf.push({ offset: tt / D, transform: `translate(${(x - 1).toFixed(1)}px, ${(y - 1).toFixed(1)}px)`, opacity: o });
+        kfEtiqueta.push({ offset: tt / D, transform: x + 15 + anchoEt > caja.width - 6 ? `translateX(${-(anchoEt + 18)}px)` : "translateX(0px)" });
       };
       let prev = null;
       pts.forEach(([t, x, y]) => {
@@ -370,7 +377,9 @@ function crearPelicula(api, sec, def, { rapido }) {
       mete(prev[0] + SALIDA, prev[1], prev[2], 0);
       mete(D, prev[1], prev[2], 0);
       kf[kf.length - 1].offset = 1;
+      kfEtiqueta[kfEtiqueta.length - 1].offset = 1;
       efimeras.push(cur.el.animate(kf, { duration: D, fill: "both", easing: "linear" }));
+      efimeras.push(cur.etiqueta.animate(kfEtiqueta, { duration: D, fill: "both", easing: "linear" }));
     });
   }
   const reloj = rapido ? null : capa.animate([{ opacity: 1 }, { opacity: 1 }], { duration: D });
