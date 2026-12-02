@@ -530,6 +530,9 @@ const PLANES = [
         const sitios = [[q.l, q.t], [q.r, q.t], [q.l, q.b], [q.r, q.b]];
         const orden = [0, 1, 3, 2];
         v.push(paso(0, 0, 70 * 4, orden.map((k, n) => [n * 70, sitios[k][0], sitios[k][1]]), orden.map((k, n) => ({ host: esq[k], kf: { opacity: [0, 1], transform: ["scale(2.2)", "scale(1)"] }, dt: n * 70, dur: 60 }))));
+        // La foto se revela igual que las capturas de «Trabajo»: un cursor recorre la diagonal del marco y el clip-path lo sigue.
+        const img = foto.querySelector(".foto__img");
+        if (img) v.push(paso(2, 40, 320, [[0, q.l, q.t], [320, q.r, q.b]], [{ host: img, kf: { clipPath: ["polygon(0 0, 0 0, 0 0)", "polygon(0 0, 200% 0, 0 200%)"] } }]));
       }
       const faq = s.querySelector(".faq");
       const f = h.r(faq);
@@ -1151,7 +1154,7 @@ const escenasFallo = () => {
   document.getElementById("sistemas")?.classList.add("armada");
 };
 if (html.classList.contains("js-escenas")) {
-  import("./escenas.js?v=478e580b43")
+  import("./escenas.js?v=5b64351515")
     .then((m) => {
       alApagar = m.iniciarEscenas({
         crearCursor,
