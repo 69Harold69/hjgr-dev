@@ -196,13 +196,13 @@
   </script>
   <link rel="preload" href="/assets/fuentes/hedvig-letters-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fuentes/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/tokens.css?v=9725f9b64e">
-  <link rel="stylesheet" href="/assets/css/fuentes.css?v=9725f9b64e">
-  <link rel="stylesheet" href="/assets/css/base.css?v=9725f9b64e">
-  <link rel="stylesheet" href="/assets/css/componentes.css?v=9725f9b64e">
-  <link rel="stylesheet" href="/assets/css/home.css?v=9725f9b64e">
-  <script src="/assets/js/inicio.js?v=9725f9b64e"></script>
-  <script type="module" src="/assets/js/main.js?v=9725f9b64e"></script>
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=478e580b43">
+  <link rel="stylesheet" href="/assets/css/fuentes.css?v=478e580b43">
+  <link rel="stylesheet" href="/assets/css/base.css?v=478e580b43">
+  <link rel="stylesheet" href="/assets/css/componentes.css?v=478e580b43">
+  <link rel="stylesheet" href="/assets/css/home.css?v=478e580b43">
+  <script src="/assets/js/inicio.js?v=478e580b43"></script>
+  <script type="module" src="/assets/js/main.js?v=478e580b43"></script>
 </head>
 <body class="pagina">
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -480,17 +480,16 @@
       <div class="contenedor">
         <h2 id="quien-titulo">Trabajo solo, a propósito</h2>
         <div class="quien">
-          <!--
-            Foto pendiente. Cuando exista, quite este div.foto y ponga en su lugar:
-            <img class="foto__img" src="/assets/img/harold.jpg" width="ANCHO" height="ALTO" alt="Harold García" loading="lazy" decoding="async">
-            (proporción vertical 4:5; .foto__img ya la recorta). Conserve las cuatro marcas de corte de .foto.
-          -->
           <div class="foto marcas">
             <span class="marcas__esq marcas__esq--nw" aria-hidden="true"></span>
             <span class="marcas__esq marcas__esq--ne" aria-hidden="true"></span>
             <span class="marcas__esq marcas__esq--sw" aria-hidden="true"></span>
             <span class="marcas__esq marcas__esq--se" aria-hidden="true"></span>
-            <div class="foto__espacio">Foto pendiente</div>
+            <picture>
+              <source type="image/avif" srcset="/assets/img/harold-garcia-480.avif 480w, /assets/img/harold-garcia-960.avif 960w" sizes="(min-width: 900px) 420px, 320px">
+              <source type="image/webp" srcset="/assets/img/harold-garcia-480.webp 480w, /assets/img/harold-garcia-960.webp 960w" sizes="(min-width: 900px) 420px, 320px">
+              <img class="foto__img" src="/assets/img/harold-garcia.jpg" width="960" height="1200" alt="Harold García, desarrollador full stack en Guadalajara" loading="lazy" decoding="async">
+            </picture>
           </div>
           <div class="quien__texto">
             <p class="quien__destacado">Quien platica con usted es quien diseña, programa y da soporte. No hay vendedor en medio.</p>

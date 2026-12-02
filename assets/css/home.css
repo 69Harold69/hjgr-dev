@@ -630,9 +630,13 @@
     width: 100%;
     aspect-ratio: 4 / 5;
     object-fit: cover;
+    object-position: center 30%; /* si el marco no es 4:5, la cara queda centrada */
     background-color: var(--paper-3);
     color: var(--ink-2);
     border-radius: var(--radius);
+  }
+  .foto picture {
+    display: block;
   }
   .quien__texto > p {
     max-width: 38rem;
