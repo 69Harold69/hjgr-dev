@@ -7,6 +7,7 @@
  *      etapas, el resaltado de la fila del diagnóstico y las capturas dentro de su marco. El texto nunca se esconde.
  *      Hasta 4 s de animación por sección en escritorio y 2.5 s en celular (TOPE, TOPE_CEL), con 3 cursores en total en pantalla (2 en celular).
  *      Cada pieza arranca cuando ELLA está a la vista (IntersectionObserver por pieza); las que quedaron arriba se arman al instante; nada se arma por tiempo.
+ *   3. «#sistemas» (#41) tiene su propio motor, assets/js/escenas.js: escenas con imán de scroll y una película fija que arranca ya acomodada.
  *   «Saltar» (o Escape) apaga los cursores en TODA la página durante esa visita; en la siguiente carga vuelven (sin memoria).
  * Los estados «desarmados» viven en home.css bajo .js-entrada y .js-secciones. Si algo falla, se quitan las clases y todo queda visible.
  */
@@ -370,33 +371,6 @@ const PLANES = [
         return linea(1, f, "::after", 60 + i * 60, 330, q.l, q.r, q.b);
       });
       return v.concat(pares(filas, 1));
-    },
-  },
-  {
-    // 4. Sistemas: la línea de las seis etapas con sus marcas y las filas
-    busca: ".proceso",
-    plan(s, h) {
-      const proceso = s.querySelector(".proceso");
-      const raya = proceso.querySelector(".proceso__linea");
-      const marcas = [...proceso.querySelectorAll(".proceso__marca")];
-      const horizontal = matchMedia("(min-width: 768px)").matches; // de 768 px en adelante la línea es horizontal
-      const eje = horizontal ? "scaleX" : "scaleY";
-      const m = marcas.map(h.r);
-      const pos = (q) => (horizontal ? q.cx : q.cy);
-      const largo = Math.max(1, pos(m[m.length - 1]) - pos(m[0]));
-      const dur = 800;
-      const fr = m.map((q) => Math.min(1, Math.max(0, (pos(q) - pos(m[0])) / largo)));
-      const partes = [{ host: raya, kf: { transform: [`${eje}(0)`, `${eje}(1)`] } }];
-      marcas.forEach((el, i) => partes.push({ host: el, kf: { opacity: [0, 1] }, dt: fr[i] * dur, dur: 200 }));
-      const v = [paso(0, 0, dur, m.map((q, i) => [fr[i] * dur, q.cx, q.cy]), partes)];
-      const filas = [...s.querySelectorAll(".fila")];
-      const lineas = [];
-      filas.forEach((f, i) => {
-        const q = h.r(f);
-        lineas.push(linea(1, f, "::before", 60 + i * 70, 260, q.l, q.r, q.t));
-        if (i === filas.length - 1) lineas.push(linea(1, f, "::after", 60 + i * 70 + 90, 260, q.l, q.r, q.b));
-      });
-      return v.concat(pares(lineas, 1));
     },
   },
   {
@@ -1090,6 +1064,30 @@ try {
   secciones();
 } catch (e) {
   html.classList.remove("js-secciones");
+}
+/* 3. Escenas (#41): «#sistemas» no la arma el motor de arriba sino assets/js/escenas.js (imán de scroll + película fija con cursores).
+   Se carga aparte y con import() dinámico: si falla, solo se quita js-escenas y el resto de las animaciones sigue igual. */
+const apagarSecciones = apagar;
+let alApagar = null;
+apagar = () => {
+  if (alApagar) alApagar();
+  apagarSecciones();
+};
+if (html.classList.contains("js-escenas")) {
+  import("./escenas.js?v=3e113db52c")
+    .then((m) => {
+      alApagar = m.iniciarEscenas({
+        crearCursor,
+        ROLES,
+        saltarMostrar,
+        saltarOcultar,
+        sesiones,
+        estaApagado: () => apagado,
+        apagarTodo: () => apagar(),
+      });
+      if (!alApagar) html.classList.remove("js-escenas");
+    })
+    .catch(() => html.classList.remove("js-escenas", "escenas-activa"));
 }
 // Si el visitante activa «reducir movimiento» a mitad de la visita, se apaga todo como con «Saltar»: los estilos de los
 // cursores solo existen sin movimiento reducido, así que una animación en curso dejaría cursores sin estilo y un salto de layout.

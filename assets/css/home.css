@@ -1013,6 +1013,39 @@
     }
   }
 
+  /*
+   * Escenas de #sistemas (#41). Todo bajo js-escenas / escenas-activa (las pone JS), solo con movimiento normal y en pantalla:
+   * sin JS, con «reducir movimiento» o al imprimir no hay imán ni nada oculto.
+   * - Imán: scroll-snap-type y proximity (suave, nunca obligatorio) y SOLO la ancla de cada escena; scroll-padding-top (arriba) deja la barra libre.
+   *   Escritorio: título (con entrada y etapas) y la lista. Celular: título (etapas 1-3), etapa 4 (etapas 4-6) y la lista.
+   * - Texto oculto (opacity) hasta que su escena se arma: el JS pone esc-1 (título, entrada, etapas 1-3), esc-2 (etapas 4-6) y esc-3 (la lista).
+   *   Las líneas, marcas y bordes de las filas siguen el mismo estado «desarmado» de las demás secciones (hasta .armada).
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    @media screen {
+      html.escenas-activa {
+        scroll-snap-type: y proximity;
+      }
+      .escenas-activa #sistemas h2,
+      .escenas-activa #sistemas .sistemas__titulo {
+        scroll-snap-align: start;
+      }
+      @media (max-width: 767.98px) {
+        .escenas-activa #sistemas .proceso__etapa:nth-child(4) {
+          scroll-snap-align: start;
+        }
+      }
+      .js-escenas #sistemas {
+        position: relative;
+      }
+      .js-escenas #sistemas:not(.esc-1) :is(h2, .seccion__intro, .proceso__etapa:nth-child(-n + 3) > p),
+      .js-escenas #sistemas:not(.esc-2) .proceso__etapa:nth-child(n + 4) > p,
+      .js-escenas #sistemas:not(.esc-3) :is(.sistemas__titulo, .fila__etiqueta, .fila__valor) {
+        opacity: 0;
+      }
+    }
+  }
+
   /* Al imprimir o guardar como PDF (antes de bajar a las etapas o a mitad de la entrada): todo armado y sin cursores.
      !important porque es lo único que gana a una animación en curso (Element.animate con fill). */
   @media print {

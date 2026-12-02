@@ -8,6 +8,8 @@
  * También decide el armado de las secciones al hacer scroll (js-secciones, #31): sin movimiento reducido y con
  * animaciones e IntersectionObserver disponibles. Respaldo: si a los 4 s main.js no tomó el control (no puso
  * secciones-activa), se quita js-secciones y todo queda armado.
+ * Escenas (#41): la clase js-escenas oculta el texto de «#sistemas» hasta que su escena se arma (assets/js/escenas.js, cargado por main.js).
+ * Mismas condiciones y mismo respaldo: si a los 4 s main.js no puso escenas-activa, se quita js-escenas y todo se ve.
  */
 (function () {
   var html = document.documentElement;
@@ -15,11 +17,12 @@
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches && html.animate && "IntersectionObserver" in window) {
       setTimeout(function () {
         if (!html.classList.contains("secciones-activa")) html.classList.remove("js-secciones");
+        if (!html.classList.contains("escenas-activa")) html.classList.remove("js-escenas");
       }, 4000);
-      html.classList.add("js-secciones");
+      html.classList.add("js-secciones", "js-escenas");
     }
   } catch (e) {
-    html.classList.remove("js-secciones");
+    html.classList.remove("js-secciones", "js-escenas");
   }
   try {
     if (location.hash || window.scrollY > 0 || matchMedia("(prefers-reduced-motion: reduce)").matches || !html.animate) return;
