@@ -92,7 +92,7 @@ function saltarOcultar(ms = 0) {
 /* ---------------------------------------------------------------------------------------------
    1. Entrada del hero
    --------------------------------------------------------------------------------------------- */
-const TOTAL = 3900; // ms; el encargo fija 4000 como máximo
+const TOTAL = 4000; // ms; el encargo fija 4000 como máximo (la escritura del texto del hero se intercala en la coreografía y empuja el encuentro final)
 const SUBE = 12; // px: lo que el CSS desplaza hacia abajo la hoja y los botones mientras están ocultos
 
 function entrada() {
@@ -186,6 +186,77 @@ function entrada() {
 
     const [procesos, backend, soporte] = cursores;
 
+    /* --- Texto que escriben los cursores (G) ---
+       El texto real del hero (menos el titular, que es el LCP y no se toca) está en sombra tenue bajo js-entrada (CSS) y NO se modifica: aquí se
+       crea, dentro de .entrada (aria-hidden, se quita al terminar), una copia con la misma caja y tipografía cortada en letras o palabras que
+       «entinta» la sombra; el cursor `c` va detrás de cada unidad. `sube`: lo que el CSS aún desplaza el elemento (hoja y botones: SUBE).
+       `ajustada`: el texto va centrado dentro de su caja (botones): la copia se coloca sobre el texto mismo. Si la copia no mide igual, no se escribe. */
+    const PROPS_T = [
+      "font-family", "font-size", "font-weight", "font-style", "font-stretch", "font-variation-settings", "font-feature-settings",
+      "font-kerning", "font-variant-ligatures", "font-variant-numeric", "font-optical-sizing", "letter-spacing", "word-spacing", "line-height",
+      "text-align", "text-transform", "text-wrap", "white-space", "hyphens", "word-break", "overflow-wrap", "color", "text-indent",
+      "text-rendering", "padding-top", "padding-right", "padding-bottom", "padding-left",
+    ];
+    const escribir = (c, el, modo, t0, t1, sube = 0, ajustada = false) => {
+      let q = el.getBoundingClientRect();
+      if (ajustada) {
+        const rg = document.createRange();
+        rg.selectNodeContents(el);
+        q = rg.getBoundingClientRect();
+      }
+      if (!q.width || q.top - sube > alto - 8) return; // fuera de pantalla: no hay nada que escribir (se entinta al terminar)
+      const cs = getComputedStyle(el);
+      const ov = document.createElement("div");
+      PROPS_T.forEach((k) => ov.style.setProperty(k, cs.getPropertyValue(k)));
+      const est = { position: "absolute", left: `${q.left}px`, top: `${q.top - sube}px`, margin: "0", "box-sizing": "border-box", "pointer-events": "none" };
+      Object.entries(est).forEach(([k, v]) => ov.style.setProperty(k, v));
+      if (ajustada) {
+        ["padding-top", "padding-right", "padding-bottom", "padding-left"].forEach((k) => ov.style.setProperty(k, "0px"));
+        ov.style.setProperty("white-space", "nowrap");
+        ov.style.setProperty("text-align", "left");
+        ov.style.setProperty("width", `${Math.ceil(q.width) + 8}px`);
+      } else ov.style.setProperty("width", `${q.width}px`);
+      const unidades = [];
+      const copiar = (src, dst) =>
+        src.childNodes.forEach((n) => {
+          if (n.nodeType === 3) {
+            n.textContent.split(/(\s+)/).forEach((tr) => {
+              if (!tr) return;
+              if (/^\s+$/.test(tr)) return dst.append(document.createTextNode(" "));
+              const trozos = modo === "palabras" ? [tr] : [...tr];
+              trozos.forEach((ch) => {
+                const sp = document.createElement("span");
+                sp.textContent = ch;
+                dst.append(sp);
+                unidades.push(sp);
+              });
+            });
+          } else if (n.nodeType === 1) {
+            const sp = document.createElement("span");
+            sp.style.setProperty("white-space", getComputedStyle(n).whiteSpace);
+            dst.append(sp);
+            copiar(n, sp);
+          }
+        });
+      copiar(el, ov);
+      contenedor.append(ov);
+      const m = ov.getBoundingClientRect();
+      if (ajustada) ov.style.setProperty("top", `${q.top - sube + (q.height - m.height) / 2}px`); // centrada en la altura del texto original
+      const igual = ajustada ? Math.abs(m.height - q.height) <= 8 : Math.abs(m.height - el.getBoundingClientRect().height) <= 1 && Math.abs(m.width - q.width) <= 1;
+      if (!unidades.length || !igual) {
+        ov.remove();
+        return;
+      }
+      const n = unidades.length;
+      unidades.forEach((u, i) => {
+        const t = t0 + (i * (t1 - t0)) / n;
+        anim(u, { opacity: [0, 1] }, { delay: t, duration: 40, easing: "linear" });
+        const r = u.getBoundingClientRect();
+        if (!c.ruta) c.ruta = [];
+        c.ruta.push([t, Math.min(r.right + 1, ancho - 40), enPantalla(r.bottom - 3), "linear"]);
+      });
+    };
+
     /* --- Backend: dibuja la hoja y sus marcas de corte --- */
     {
       const h = rect(hoja, SUBE);
@@ -203,21 +274,21 @@ function entrada() {
         if (!chico || i % 2 === 1 || i === 0) ruta.push([t, sitios[q][0], sitios[q][1]]);
       });
       backend.ruta = ruta;
+      escribir(backend, hoja.querySelector(".pedido__titulo"), "letras", 1200, 1650, SUBE);
+      const nombres = [...hoja.querySelectorAll(".etapas__item")];
+      nombres.forEach((li, i) => escribir(backend, li, "letras", 1650 + i * 115, 1650 + (i + 1) * 115 - 15, SUBE));
     }
 
-    /* --- Soporte: coloca los botones --- */
+    /* --- Soporte: escribe el párrafo, coloca los botones y escribe su texto y la firma --- */
     {
       const b = botones.map((el) => rect(el, SUBE));
-      const llegada = chico ? 600 : 800;
-      const ruta = [[0, b[0].cx, fuera.abajo]];
-      let t = llegada;
-      botones.forEach((el, i) => {
-        const y = enPantalla(b[i].cy);
-        ruta.push([t, Math.min(b[i].l + 24, ancho - 60), y]);
-        anim(el, { opacity: [0, 1], transform: [`translateY(${SUBE}px)`, "translateY(0px)"] }, { delay: t - 40, duration: 300 });
-        t += 320;
-      });
-      soporte.ruta = ruta;
+      soporte.ruta = [[0, Math.min(Math.max(b[0].cx, 8), ancho - 60), fuera.abajo]];
+      escribir(soporte, hero.querySelector(".hero__texto > p:not(.hero__firma)"), "palabras", 250, 1000);
+      const salen = chico ? [960, 1260] : [960, 1260];
+      botones.forEach((el, i) => anim(el, { opacity: [0, 1], transform: [`translateY(${SUBE}px)`, "translateY(0px)"] }, { delay: salen[i], duration: 300 }));
+      escribir(soporte, botones[0], "letras", 1050, 1450, SUBE, true);
+      escribir(soporte, botones[1], "letras", 1500, 1900, SUBE, true);
+      escribir(soporte, hero.querySelector(".hero__firma"), "palabras", 1950, 2550);
     }
 
     /* --- Procesos: traza la línea naranja de la hoja --- */
@@ -237,12 +308,13 @@ function entrada() {
         anim(el, { transform: ["scaleY(0)", "scaleY(1)"] }, { delay: llegada + desde * dur, duration: Math.max(60, (hasta - desde) * dur), easing: "linear" }, "::after");
       });
       procesos.ruta = ruta;
+      escribir(procesos, hoja.querySelector(".pedido__pie"), "letras", 2350, 2700, SUBE);
     }
 
     /* --- Todos juntos: las etiquetas se unen y aparece «Todos son Harold» --- */
     {
-      const salen = 1950;
-      const llegan = 2450;
+      const salen = 2800;
+      const llegan = 3250;
       // Punto de encuentro: justo debajo de la firma del hero, centrado en la columna de texto.
       const pill = todos.getBoundingClientRect();
       const col = rect(hero.querySelector(".hero__texto"));
@@ -264,9 +336,9 @@ function entrada() {
         anim(c.svg, { opacity: [1, 0] }, { delay: llegan - 300, duration: 300, easing: "linear" });
         anim(c.etiqueta, { opacity: [1, 0] }, { delay: llegan + 50, duration: 150, easing: "linear" });
       });
-      // «Todos son Harold»: visible a opacidad completa 1 s (de 2650 a 3650 ms) y se va antes de TOTAL.
+      // «Todos son Harold»: aparece cuando llegan las etiquetas (la escritura del texto ocupa el tiempo de antes), visible ~0.5 s y se va antes de TOTAL.
       const lugar = `translate(${Math.round(cx - pill.width / 2)}px, ${Math.round(cy - pill.height / 2)}px)`;
-      anim(todos, { opacity: [0, 1, 1, 0], transform: [lugar, lugar, lugar, lugar], offset: [0, 0.111, 0.852, 1] }, { delay: llegan + 50, duration: 1350, easing: "linear" });
+      anim(todos, { opacity: [0, 1, 1, 0], transform: [lugar, lugar, lugar, lugar], offset: [0, 0.14, 0.82, 1] }, { delay: llegan + 50, duration: 700, easing: "linear" });
     }
   } catch (e) {
     fin();
@@ -1079,7 +1151,7 @@ const escenasFallo = () => {
   document.getElementById("sistemas")?.classList.add("armada");
 };
 if (html.classList.contains("js-escenas")) {
-  import("./escenas.js?v=2552649fb9")
+  import("./escenas.js?v=b64e59b51a")
     .then((m) => {
       alApagar = m.iniciarEscenas({
         crearCursor,

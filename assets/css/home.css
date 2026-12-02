@@ -732,6 +732,17 @@
       transform-origin: top;
       animation: entrada-seguro 1ms 2.5s forwards;
     }
+    /* Texto del hero que escriben los cursores (G): en sombra tenue (el titular no: es el LCP) hasta que la película lo entinta. Solo en pantalla
+       y bajo js-entrada: inicio.js, main.js y fin() la quitan igual que lo demás (sin JS, con movimiento reducido o al imprimir, texto pleno). */
+    @media screen {
+      .js-entrada .hero__texto > p,
+      .js-entrada .hero__acciones .boton,
+      .js-entrada .hero .pedido__titulo,
+      .js-entrada .hero .etapas__item,
+      .js-entrada .hero .pedido__pie {
+        -webkit-text-fill-color: color-mix(in srgb, currentColor 22%, transparent);
+      }
+    }
     /* Si main.js tomó el control (entrada-activa), el respaldo del CSS se retira: la entrada normal dura 3.9 s. */
     .js-entrada.entrada-activa .hero .pedido,
     .js-entrada.entrada-activa .hero__acciones .boton,
