@@ -38,6 +38,13 @@ async function sonda(page) {
 /* Y (en la ventana) de un elemento. */
 const yDe = (page, sel) => page.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().top ?? 1e9, sel);
 
+/* Dónde deja el imán un ancla: scroll-padding-top + su scroll-margin-top (la escena queda compuesta/centrada). */
+const destino = (page, sel) =>
+  page.evaluate((s) => {
+    const el = document.querySelector(s);
+    return (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 88) + (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+  }, sel);
+
 /* MP4 H.264 liviano (< 4.5 MB por video): 30 fps, ancho máximo `ancho` px y CRF alto (el texto sigue legible). */
 async function convertir(webm, mp4, ancho) {
   execFileSync("/usr/bin/ffmpeg", ["-y", "-loglevel", "error", "-i", webm, "-vf", `fps=30,scale='min(${ancho},iw)':-2`, "-c:v", "libx264", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", mp4]);
@@ -59,11 +66,11 @@ async function grabarEscritorio(nav, url) {
     }
   };
   const hasta = async (sel, objetivo) => rueda(Math.max(0, (await yDe(page, sel)) - objetivo)); // baja hasta que el elemento quede ~ en `objetivo` px
-  await hasta("#sistemas h2", 300);
-  await espera(6000); // acomoda + película (3.5 s)
+  await hasta("#sistemas h2", (await destino(page, "#sistemas h2")) + 70);
+  await espera(5500); // acomoda + película (4 s)
   // Para salir de una escena el imán de proximidad pide un empujón mayor que una muesca de 110 px (con muescas sueltas la devuelve a su sitio): 220 px por paso.
   if (process.env.DEPURAR) console.log("antes de la lista", await page.evaluate(() => [scrollY, document.querySelector(".sistemas__titulo").getBoundingClientRect().top]));
-  await rueda((await yDe(page, ".sistemas__titulo")) - 150, 220, 50);
+  await rueda((await yDe(page, ".sistemas__titulo")) - ((await destino(page, ".sistemas__titulo")) + 70), 220, 50);
   if (process.env.DEPURAR) console.log("después", await page.evaluate(() => [scrollY, document.querySelector(".sistemas__titulo").getBoundingClientRect().top]));
   await espera(5200);
   // Un poco más abajo: el resto sigue como antes.
@@ -118,12 +125,11 @@ async function grabarCelular(nav, url) {
       await espera(300);
     }
   };
-  await hasta("#sistemas h2", 230);
-  await espera(4800); // título, entrada y etapas 1-3
-  await hasta(".proceso__etapa:nth-child(4)", 120, 300);
-  await espera(4500); // etapas 4-6 (la línea vertical completa)
-  await hasta(".sistemas__titulo", 120, 300);
-  await espera(4500); // la lista
+  await hasta("#sistemas h2", (await destino(page, "#sistemas h2")) + 50);
+  await espera(4600); // título, entrada y las primeras etapas
+  const ancla2 = "#sistemas .esc-ancla:not(h2)"; // primera etapa de la segunda escena (o el título de la lista si caben las seis)
+  await hasta(ancla2, (await destino(page, ancla2)) + 40, 300);
+  await espera(4500); // el resto de las etapas y la lista
   await gesto(500);
   await espera(2000);
   await gesto(500);

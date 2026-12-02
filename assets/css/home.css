@@ -1015,33 +1015,51 @@
 
   /*
    * Escenas de #sistemas (#41). Todo bajo js-escenas / escenas-activa (las pone JS), solo con movimiento normal y en pantalla:
-   * sin JS, con «reducir movimiento» o al imprimir no hay imán ni nada oculto.
-   * - Imán: scroll-snap-type y proximity (suave, nunca obligatorio) y SOLO la ancla de cada escena; scroll-padding-top (arriba) deja la barra libre.
-   *   Escritorio: título (con entrada y etapas) y la lista. Celular: título (etapas 1-3), etapa 4 (etapas 4-6) y la lista.
-   * - Texto oculto (opacity) hasta que su escena se arma: el JS pone esc-1 (título, entrada, etapas 1-3), esc-2 (etapas 4-6) y esc-3 (la lista).
-   *   Las líneas, marcas y bordes de las filas siguen el mismo estado «desarmado» de las demás secciones (hasta .armada).
+   * sin JS, con «reducir movimiento» o al imprimir no hay imán, ni sombra, ni nada tenue.
+   * - Imán: scroll-snap-type y proximity (suave, nunca obligatorio) y SOLO las anclas que marca el JS (.esc-ancla: el h2, y el título de la lista
+   *   o la primera etapa de la segunda escena en celular). scroll-padding-top deja la barra libre y --esc-m (scroll-margin-top) deja la escena centrada.
+   * - Sombra: el texto y las piezas de una escena pendiente se ven siempre, tenues (--esc-sombra), nunca vacíos; la película los «entinta» (el JS
+   *   pone esc-1, esc-2 y esc-3 en la sección, y esc-p2 en las etapas de la segunda escena en celular). La línea de etapas se dibuja con una copia (.esc-tinta).
+   * - Composición: el JS mide cada escena y, si su contenido es más bajo que la pantalla, reparte el aire con márgenes reales (.esc-sup, .esc-inf).
+   *   Queda aplicada (esc-compuesta) aunque «Saltar» apague las escenas, para que nada brinque.
    */
   @media (prefers-reduced-motion: no-preference) {
     @media screen {
       html.escenas-activa {
         scroll-snap-type: y proximity;
       }
-      .escenas-activa #sistemas h2,
-      .escenas-activa #sistemas .sistemas__titulo {
+      .escenas-activa #sistemas .esc-ancla {
         scroll-snap-align: start;
+        scroll-margin-top: var(--esc-m, 0px);
       }
-      @media (max-width: 767.98px) {
-        .escenas-activa #sistemas .proceso__etapa:nth-child(4) {
-          scroll-snap-align: start;
-        }
+      #sistemas.esc-compuesta .esc-sup {
+        margin-block-start: var(--esc-sup);
+      }
+      #sistemas.esc-compuesta .esc-inf {
+        margin-block-end: var(--esc-inf);
       }
       .js-escenas #sistemas {
+        --esc-sombra: 0.18;
         position: relative;
       }
-      .js-escenas #sistemas:not(.esc-1) :is(h2, .seccion__intro, .proceso__etapa:nth-child(-n + 3) > p),
-      .js-escenas #sistemas:not(.esc-2) .proceso__etapa:nth-child(n + 4) > p,
+      .js-escenas #sistemas:not(.esc-1) :is(h2, .seccion__intro, .proceso__etapa:not(.esc-p2) > p),
+      .js-escenas #sistemas:not(.esc-2) .proceso__etapa.esc-p2 > p,
       .js-escenas #sistemas:not(.esc-3) :is(.sistemas__titulo, .fila__etiqueta, .fila__valor) {
-        opacity: 0;
+        opacity: var(--esc-sombra);
+      }
+      /* Líneas y marcas pendientes: la misma sombra (la tinta la ponen la copia de la línea, las marcas animadas y las capas de las filas). */
+      .js-escenas #sistemas:not(.armada) .proceso__linea:not(.esc-tinta) {
+        transform: none;
+        opacity: var(--esc-sombra);
+      }
+      .js-escenas #sistemas:not(.armada) .proceso__marca {
+        opacity: var(--esc-sombra);
+      }
+      .js-escenas #sistemas:not(.armada) .fila {
+        border-top-color: color-mix(in srgb, var(--rule) 45%, transparent);
+      }
+      .js-escenas #sistemas:not(.armada) .fila:last-child {
+        border-bottom-color: color-mix(in srgb, var(--rule) 45%, transparent);
       }
     }
   }
