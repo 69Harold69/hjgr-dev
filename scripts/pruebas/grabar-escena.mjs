@@ -23,16 +23,30 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 /* Sonda en la página: anota cuándo arranca y termina cada escena (eventos escena-inicio / escena-fin que dispara escenas.js). */
 const SONDA = () => {
   window.__escenas = [];
+  window.__muestras = []; // cada 100 ms: ¿hay botón «Saltar»?, ¿hay película en curso?
+  let ultScroll = 0;
+  addEventListener("scroll", () => (ultScroll = performance.now()), { passive: true });
+  setInterval(() => window.__muestras.push([Math.round(performance.now()), !!document.querySelector(".entrada__saltar"), !!document.getElementById("sistemas")?.hasAttribute("data-escena-en-curso")]), 100);
   addEventListener("DOMContentLoaded", () => {
     const s = document.getElementById("sistemas");
     if (!s) return;
-    s.addEventListener("escena-inicio", (e) => window.__escenas.push({ id: e.detail.id, inicio: Math.round(performance.now()), y: Math.round(scrollY) }));
+    s.addEventListener("escena-inicio", (e) => window.__escenas.push({ id: e.detail.id, inicio: Math.round(performance.now()), y: Math.round(scrollY), tras_scroll_ms: Math.round(performance.now() - ultScroll) }));
     s.addEventListener("escena-fin", (e) => window.__escenas.push({ id: e.detail.id, fin: Math.round(performance.now()), ms: e.detail.ms, natural: e.detail.natural, instantanea: !!e.detail.instantanea }));
   });
 };
 
 async function sonda(page) {
-  return page.evaluate(() => window.__escenas);
+  return page.evaluate(() => {
+    // «Saltar» tras cada fin de película: ¿sigue entre +1.7 s y +2.5 s (si no empezó otra)? Las demás secciones usan el motor viejo y también lo muestran.
+    const m = window.__muestras;
+    const colgado = [];
+    window.__escenas.filter((e) => e.fin).forEach((e) => {
+      const sig = window.__escenas.find((x) => x.inicio > e.fin);
+      const ventana = m.filter(([t]) => t > e.fin + 1700 && t < Math.min(e.fin + 2500, sig ? sig.inicio : 1e12));
+      colgado.push({ id: e.id, muestras: ventana.length, conSaltar: ventana.filter((v) => v[1]).length });
+    });
+    return { escenas: window.__escenas, saltarTrasFin: colgado };
+  });
 }
 
 /* Y (en la ventana) de un elemento. */

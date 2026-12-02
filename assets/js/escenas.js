@@ -149,8 +149,8 @@ function listaEn(h, t, FIN, c) {
     const T = t0 + i * slot;
     const q = h.r(fila);
     const tr = Math.min(160, 0.4 * slot);
-    // La línea de esta fila la traza el cursor de líneas mientras el otro escribe el nombre de la fila anterior: así sus etiquetas no se encuentran.
-    const tL = i === 0 ? T - 0.45 * slot : T - slot + 0.02 * slot;
+    // La línea de esta fila la traza el cursor de líneas dos filas antes de que el otro la escriba: así sus etiquetas no se encuentran.
+    const tL = i < 2 ? t0 - (2 - i) * 0.45 * slot : T - 2 * slot + 0.02 * slot; // dos filas por delante del texto
     h.trazo(c.linea, fila, "::before", q.l, q.r, q.t, tL, tL + tr);
     h.letras(c.texto, $(fila, ".fila__etiqueta"), T, T + 0.3 * slot);
     h.palabras(c.texto, $(fila, ".fila__valor"), T + 0.34 * slot, T + 0.98 * slot);

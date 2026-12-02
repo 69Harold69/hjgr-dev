@@ -1079,7 +1079,7 @@ const escenasFallo = () => {
   document.getElementById("sistemas")?.classList.add("armada");
 };
 if (html.classList.contains("js-escenas")) {
-  import("./escenas.js?v=9fa7f15c64")
+  import("./escenas.js?v=2552649fb9")
     .then((m) => {
       alApagar = m.iniciarEscenas({
         crearCursor,
