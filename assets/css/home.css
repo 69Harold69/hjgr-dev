@@ -1040,8 +1040,11 @@
         scroll-snap-type: y proximity;
       }
       .escenas-activa #sistemas .esc-ancla {
-        scroll-snap-align: start;
         scroll-margin-top: var(--esc-m, 0px);
+      }
+      /* El imán solo acerca: el JS pone esc-libre en el ancla cuando su película arranca, y deja de atraer (nadie queda atrapado con la rueda). */
+      .escenas-activa #sistemas .esc-ancla:not(.esc-libre) {
+        scroll-snap-align: start;
       }
       #sistemas.esc-compuesta .esc-sup {
         margin-block-start: var(--esc-sup);

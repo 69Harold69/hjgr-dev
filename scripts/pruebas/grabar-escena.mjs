@@ -82,9 +82,9 @@ async function grabarEscritorio(nav, url) {
   const hasta = async (sel, objetivo) => rueda(Math.max(0, (await yDe(page, sel)) - objetivo)); // baja hasta que el elemento quede ~ en `objetivo` px
   await hasta("#sistemas h2", (await destino(page, "#sistemas h2")) + 70);
   await espera(5500); // acomoda + película (4 s)
-  // Para salir de una escena el imán de proximidad pide un empujón mayor que una muesca de 110 px (con muescas sueltas la devuelve a su sitio): 220 px por paso.
+  // Se sale de la escena con las mismas muescas de 110 px: el imán suelta el ancla en cuanto la escena llega a su sitio (esc-libre), ya no retiene.
   if (process.env.DEPURAR) console.log("antes de la lista", await page.evaluate(() => [scrollY, document.querySelector(".sistemas__titulo").getBoundingClientRect().top]));
-  await rueda((await yDe(page, ".sistemas__titulo")) - ((await destino(page, ".sistemas__titulo")) + 70), 220, 50);
+  await rueda((await yDe(page, ".sistemas__titulo")) - ((await destino(page, ".sistemas__titulo")) + 70));
   if (process.env.DEPURAR) console.log("después", await page.evaluate(() => [scrollY, document.querySelector(".sistemas__titulo").getBoundingClientRect().top]));
   await espera(5200);
   // Un poco más abajo: el resto sigue como antes.

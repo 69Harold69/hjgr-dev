@@ -392,6 +392,10 @@ export function iniciarEscenas(api) {
 
   html.classList.add("escenas-activa"); // imán (CSS) y aviso a inicio.js: su respaldo de 4 s ya no corre
 
+  /* El imán solo ACERCA: en cuanto la película de una escena arranca (o la escena queda armada), su ancla deja de atraer (esc-libre). Así una
+     rueda de muescas cortas (~100 px) nunca queda atrapada: salir de una escena no cuesta nada y solo atraen las escenas que faltan por armar. */
+  const llegadas = new Set(); // escenas cuyo ancla ya llegó a su sitio: el imán ya cumplió y suelta, aunque la rueda siga girando sin pausa
+  const imanes = () => lista().forEach((def) => def.ancla(sec).classList.toggle("esc-libre", llegadas.has(def.id) || algunaHecha(def) || !!(viva && viva.def === def)));
   const armar = (def) => {
     def.banderas.forEach((b) => {
       armadas.add(b);
@@ -402,6 +406,7 @@ export function iniciarEscenas(api) {
       sec.classList.add("armada"); // el CSS de siempre deja de ocultar líneas y marcas: el estado final es el natural
       limpiarVisuales();
     }
+    imanes();
   };
   function limpiarVisuales() {
     visualesGlobal.forEach((a) => {
@@ -461,6 +466,7 @@ export function iniciarEscenas(api) {
     const peli = crearPelicula(api, sec, def, { rapido: false });
     viva = { def, peli, t0: performance.now() };
     sec.setAttribute("data-escena-en-curso", def.id);
+    imanes();
     peli.reloj.onfinish = () => viva && viva.peli === peli && terminar();
     sec.dispatchEvent(new CustomEvent("escena-inicio", { detail: { id: def.id } }));
   }
@@ -486,6 +492,13 @@ export function iniciarEscenas(api) {
       if (hecha(def) && !(viva && viva.def === def)) continue;
       const rc = rect(def);
       if (rc.bottom <= t + 2) completar(def); // la pasó de largo: nada queda a medias
+      else if (!llegadas.has(def.id)) {
+        const an = def.ancla(sec);
+        if (an.getBoundingClientRect().top - (t + (parseFloat(getComputedStyle(an).scrollMarginTop) || 0)) < -40) {
+          llegadas.add(def.id); // la rebasaron (más de 40 px): el imán solo jala hacia adelante, nunca de regreso. Si se queda en su sitio, la suelta la película al arrancar
+          imanes();
+        }
+      }
     }
     if (viva) {
       if (visible(rect(viva.def)) < 0.3) terminar(); // se fue de pantalla (hacia arriba o abajo)
@@ -525,7 +538,7 @@ export function iniciarEscenas(api) {
   const MARCAS = ["--esc-sup", "--esc-inf", "--esc-m"];
   function componer() {
     $$(sec, ".esc-ancla, .esc-sup, .esc-inf, .esc-p2").forEach((el) => {
-      el.classList.remove("esc-ancla", "esc-sup", "esc-inf", "esc-p2");
+      el.classList.remove("esc-ancla", "esc-libre", "esc-sup", "esc-inf", "esc-p2");
       MARCAS.forEach((v) => el.style.removeProperty(v));
     });
     const y = (el, borde) => el.getBoundingClientRect()[borde] + scrollY;
@@ -590,6 +603,7 @@ export function iniciarEscenas(api) {
     if (B2 > padAbj) poner(filas, "esc-inf", { "--esc-inf": B2 - padAbj });
     sec.classList.add("esc-compuesta");
     sec.dataset.escK = String(k);
+    imanes();
   }
 
   const cerca = () => {
