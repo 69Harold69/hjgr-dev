@@ -26,6 +26,26 @@ const SONDA = () => {
   window.__escenas = [];
   let ultScroll = 0;
   addEventListener("scroll", () => (ultScroll = performance.now()), { passive: true });
+  // Cada cuadro: ¿se encima la etiqueta de un cursor con la etiqueta o la flecha de otro? (cuenta cuadros y anota el peor)
+  window.__roces = { cuadros: 0, ejemplos: [], porEscena: {} };
+  const mira = () => {
+    const cs = [...document.querySelectorAll(".cursores-seccion .cursor")].filter((c) => parseFloat(getComputedStyle(c).opacity) > 0.3);
+    const caja = (el) => el.getBoundingClientRect();
+    for (let i = 0; i < cs.length; i++)
+      for (let j = i + 1; j < cs.length; j++) {
+        const a = [caja(cs[i].querySelector(".cursor__rol")), caja(cs[i].querySelector("svg"))];
+        const b = [caja(cs[j].querySelector(".cursor__rol")), caja(cs[j].querySelector("svg"))];
+        const choca = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+        if (choca(a[0], b[0]) || choca(a[0], b[1]) || choca(a[1], b[0])) {
+          window.__roces.cuadros++;
+          const en = document.documentElement.getAttribute("data-escena-en-curso") || "-";
+          window.__roces.porEscena[en] = (window.__roces.porEscena[en] || 0) + 1;
+          if (window.__roces.ejemplos.length < 6) window.__roces.ejemplos.push([Math.round(performance.now()), cs[i].className.split("--")[1], cs[j].className.split("--")[1]]);
+        }
+      }
+    requestAnimationFrame(mira);
+  };
+  addEventListener("DOMContentLoaded", () => requestAnimationFrame(mira));
   addEventListener("DOMContentLoaded", () => {
     document.addEventListener("escena-inicio", (e) => window.__escenas.push({ id: e.detail.id, inicio: Math.round(performance.now()), y: Math.round(scrollY), tras_scroll_ms: Math.round(performance.now() - ultScroll) }));
     document.addEventListener("escena-fin", (e) => window.__escenas.push({ id: e.detail.id, fin: Math.round(performance.now()), ms: e.detail.ms, natural: e.detail.natural, instantanea: !!e.detail.instantanea }));
@@ -133,11 +153,12 @@ async function grabarEscritorio(nav, url) {
   await recorrer(page, (px) => rueda(Math.min(px, 330)), { cerca: 100, paso: 110 });
   await espera(800);
   const log = await page.evaluate(() => window.__escenas);
+  const roces = await page.evaluate(() => window.__roces);
   await ctx.close();
   const webm = fs.readdirSync(dir).find((f) => f.endsWith(".webm"));
   const mp4 = path.join(salida, `${prefijo}-escritorio.mp4`);
   convertir(path.join(dir, webm), mp4, 1280, Number(a.crf) || 30, 25);
-  return { log, errores, mp4 };
+  return { log, errores, mp4, roces };
 }
 
 async function grabarCelular(nav, url) {
@@ -170,11 +191,12 @@ async function grabarCelular(nav, url) {
   await recorrer(page, (px) => gesto(Math.min(px, 420)), { cerca: 110, paso: 120 });
   await espera(800);
   const log = await page.evaluate(() => window.__escenas);
+  const roces = await page.evaluate(() => window.__roces);
   await ctx.close();
   const webm = fs.readdirSync(dir).find((f) => f.endsWith(".webm"));
   const mp4 = path.join(salida, `${prefijo}-celular.mp4`);
   convertir(path.join(dir, webm), mp4, 780, Number(a.crf) || 30, 25);
-  return { log, errores, mp4 };
+  return { log, errores, mp4, roces };
 }
 
 const srv = await iniciarServidor();
@@ -184,6 +206,7 @@ try {
     if (que !== "ambos" && que !== nombre) continue;
     const r = await fn(nav, srv.url);
     const resumen = r.log.filter((e) => e.fin !== undefined).map((e) => `${e.id}:${e.ms}ms${e.instantanea ? "(inst)" : ""}`).join("  ");
+    console.log(nombre, "roces de cursores (cuadros)", r.roces.cuadros, JSON.stringify(r.roces.porEscena));
     console.log(nombre, "peso", (fs.statSync(r.mp4).size / 1e6).toFixed(2), "MB", "errores", JSON.stringify(r.errores));
     console.log("  ", resumen);
     if (process.env.DEPURAR) console.log(JSON.stringify(r.log));

@@ -25,6 +25,7 @@ const SALTO = 450; // ms: si un cursor espera más que esto entre dos gestos, sa
 const QUIETO = 100; // ms de scroll quieto para dar por acomodada la escena
 const QUIETO_LARGO = 450; // ms: sin acomodarse, si la mitad o más de la escena está a la vista
 const SOMBRA = 0.18; // opacidad de la «sombra» del texto y las marcas de una escena pendiente (la misma de --esc-sombra en home.css)
+const PASO_ET = 20; // ms entre muestras de la etiqueta de un cursor (ver crearPelicula)
 const TOLERANCIA = 0.08; // una escena puede pasarse 8 % del alto útil antes de partirla (lo que asoma abajo se entinta al terminar)
 
 /* Propiedades tipográficas que se copian a la capa de texto para que mida EXACTAMENTE lo mismo que el original. */
@@ -797,20 +798,36 @@ function crearPelicula(api, sec, def, { rapido }) {
     // 0 = junto a la flecha (abajo a la derecha), 1 = arriba, 2 = a la izquierda, 3 = arriba a la izquierda. Se decide cada 30 ms.
     const modo = pistas.map(() => []);
     if (generica) {
-      const W = 78; // «Procesos» ≈ 78 px a 14 px de fuente; los demás son más cortos
-      const caja4 = (x, y, m) => [m >= 2 ? x - W - 18 : x - 1, m % 2 ? y - 28 : y - 1, m >= 2 ? x + 17 : x + 15 + W, m % 2 ? y + 24 : y + 46];
-      const choca = (a, b) => a[0] < b[2] + 4 && b[0] < a[2] + 4 && a[1] < b[3] + 4 && b[1] < a[3] + 4;
-      for (let k = 0, t = 0; t <= D; k++, t += 30) {
+      const W = 82; // «Procesos» ≈ 78 px a 14 px de fuente; los demás son más cortos
+      const flecha = (x, y) => [x - 1, y - 1, x + 17, y + 25];
+      const rotulo = (x, y, m) => {
+        const l = m >= 2 ? x - W - 3 : x + 15;
+        const t = m % 2 ? y - 26 : y + 20;
+        return [l, t, l + W, t + 24];
+      };
+      const choca = (a, b) => a[0] < b[2] + 5 && b[0] < a[2] + 5 && a[1] < b[3] + 5 && b[1] < a[3] + 5;
+      for (let k = 0, t = 0; t <= D; k++, t += PASO_ET) {
         const pos = pistas.map((pts) => (pts.length ? posEn(pts, t) : null));
         for (let c = 0; c < 3; c++) {
           modo[c][k] = 0;
           if (!pos[c] || rotulos[c]) continue;
+          let mejor = 99;
           for (const m of [0, 1, 2, 3]) {
-            modo[c][k] = m;
-            const mia = caja4(pos[c][0], pos[c][1], m);
-            let libre = true;
-            for (let a = 0; a < c; a++) if (pos[a] && choca(caja4(pos[a][0], pos[a][1], modo[a][k]), mia)) libre = false;
-            if (libre) break;
+            const lc = rotulo(pos[c][0], pos[c][1], m);
+            let roces = 0;
+            for (let o = 0; o < 3; o++) {
+              if (o === c || !pos[o]) continue;
+              if (choca(lc, flecha(pos[o][0], pos[o][1]))) roces++;
+              if (o < c) {
+                if (choca(lc, rotulo(pos[o][0], pos[o][1], modo[o][k]))) roces++;
+                if (choca(flecha(pos[c][0], pos[c][1]), rotulo(pos[o][0], pos[o][1], modo[o][k]))) roces++;
+              }
+            }
+            if (roces < mejor) {
+              mejor = roces;
+              modo[c][k] = m;
+            }
+            if (!roces) break;
           }
         }
       }
@@ -847,7 +864,8 @@ function crearPelicula(api, sec, def, { rapido }) {
       // La etiqueta pasa a la izquierda de la flecha cuando se saldría de la sección por la derecha, y arriba de ella si se encima con otro cursor;
       // `dy` de cada punto la deja fija sobre (o bajo) el bloque que se escribe. Se muestrea cada 30 ms: el movimiento de la etiqueta sigue al del cursor.
       const kfEtiqueta = [];
-      for (let k = 0, t = 0; t <= D + 30; k++, t += 30) {
+      let antes = null;
+      for (let k = 0, t = 0; t <= D + PASO_ET; k++, t += PASO_ET) {
         const tt = Math.min(t, D);
         const p = posEn(pts, tt) || [pts[0][1], pts[0][2]];
         let i = 0;
@@ -856,7 +874,11 @@ function crearPelicula(api, sec, def, { rapido }) {
         const m = modo[c][k] || 0;
         const dx = m >= 2 || p[0] + 15 + anchoEt > caja.width - 6 ? -(anchoEt + 18) : 0; // a la izquierda si se saldría de la sección por la derecha
         const dy = dyBase || (m % 2 ? -46 : 0);
-        kfEtiqueta.push({ offset: Math.min(1, tt / D), transform: `translate(${dx}px, ${dy.toFixed(1)}px)` });
+        const tr = `translate(${dx}px, ${dy.toFixed(1)}px)`;
+        // Los cambios de lado son de un golpe (nunca se desliza la etiqueta por encima de otro cursor).
+        if (antes && antes.tr !== tr && (antes.dx !== dx || antes.dy !== dy) && (m !== antes.m)) kfEtiqueta.push({ offset: Math.max(0, tt - 1) / D, transform: antes.tr });
+        kfEtiqueta.push({ offset: Math.min(1, tt / D), transform: tr });
+        antes = { tr, dx, dy, m };
         if (tt >= D) break;
       }
       efimeras.push(cur.el.animate(kf, { duration: D, fill: "both", easing: "linear" }));

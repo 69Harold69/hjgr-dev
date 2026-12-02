@@ -8,7 +8,8 @@
  * También decide el armado de las secciones al hacer scroll (js-secciones, #31): sin movimiento reducido y con
  * animaciones e IntersectionObserver disponibles. Respaldo: si a los 4 s main.js no tomó el control (no puso
  * secciones-activa), se quita js-secciones y todo queda armado.
- * Escenas (#41): la clase js-escenas oculta el texto de «#sistemas» hasta que su escena se arma (assets/js/escenas.js, cargado por main.js).
+ * Escenas (#41): la clase js-escenas deja en «sombra» el texto de #sistemas, problemas, trabajo, cómo trabajo, precios, quién y el pie hasta que su
+ * escena se arma (assets/js/escenas.js, cargado por main.js).
  * Mismas condiciones y mismo respaldo: si a los 4 s main.js no puso escenas-activa, se quita js-escenas y todo se ve.
  */
 (function () {
