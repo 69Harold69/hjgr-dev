@@ -866,14 +866,8 @@
     }
 
     /* Líneas que se dibujan (capas): comparten forma; cada una trae su color y su posición. */
-    .js-secciones main > section:not(.armada) .problemas::before,
-    .js-secciones main > section:not(.armada) .problemas__fila::after,
     .js-secciones main > section:not(.armada) .fila::before,
     .js-secciones main > section:not(.armada) .fila:last-child::after,
-    .js-secciones main > section:not(.armada) .captura__cuerpo::before,
-    .js-secciones main > section:not(.armada) .paso::after,
-    .js-secciones main > section:not(.armada) .faq::before,
-    .js-secciones main > section:not(.armada) .faq__item::after,
     .js-secciones main > section:not(.armada) .cierre__titulo::after,
     .js-secciones main > .cierre:not(.armada)::before {
       content: "";
@@ -884,12 +878,7 @@
       transform-origin: left;
       pointer-events: none;
     }
-    .js-secciones main > section:not(.armada) .problemas,
-    .js-secciones main > section:not(.armada) .problemas__fila,
     .js-secciones main > section:not(.armada) .fila,
-    .js-secciones main > section:not(.armada) .captura__cuerpo,
-    .js-secciones main > section:not(.armada) .faq,
-    .js-secciones main > section:not(.armada) .faq__item,
     .js-secciones main > section:not(.armada) .cierre__titulo {
       position: relative;
     }
@@ -929,12 +918,6 @@
       opacity: 0;
     }
 
-    /* 3. Problemas */
-    .js-secciones main > section:not(.armada) .problemas { border-top-color: transparent; }
-    .js-secciones main > section:not(.armada) .problemas::before { top: -1px; background-color: var(--ink); }
-    .js-secciones main > section:not(.armada) .problemas__fila { border-bottom-color: transparent; }
-    .js-secciones main > section:not(.armada) .problemas__fila::after { bottom: -1px; background-color: var(--rule); }
-
     /* 4. Sistemas: la línea de las seis etapas (con sus marcas) y las filas */
     .js-secciones main > section:not(.armada) .proceso__linea { transform: scaleY(0); }
     .js-secciones main > section:not(.armada) .proceso__marca { opacity: 0; }
@@ -946,73 +929,7 @@
       .js-secciones main > section:not(.armada) .proceso__linea { transform: scaleX(0); }
     }
 
-    /* 6. Trabajo: marcas de corte y capturas dentro de su marco (sus medidas ya están reservadas) */
-    .js-secciones main > section:not(.armada) .trabajo .marcas__esq,
-    .js-secciones main > section:not(.armada) .foto .marcas__esq { opacity: 0; }
-    /* La captura se revela con un clip-path en diagonal que sigue al cursor (de arriba a la izquierda a abajo a la derecha). */
-    .js-secciones main > section:not(.armada) .captura__img,
-    .js-secciones main > section:not(.armada) .foto__img { clip-path: polygon(0 0, 0 0, 0 0); }
-    /* Tarjetas y hojas: sin sombra ni borde (el borde es un anillo de 1 px en box-shadow, fuera de la caja: sin layout). El fondo se queda:
-       el texto conserva su contraste. Borde y sombra los ponen capas del JS (.arma-*) y vuelven los reales al armarse. */
-    .js-secciones main > section:not(.armada):not(.hero) .captura,
-    .js-secciones main > section:not(.armada):not(.hero) .hoja { box-shadow: none; } /* el hero nunca recibe .armada: su hoja conserva la sombra */
-    /* Precios: borde de arriba y líneas de las filas (las dibuja un cursor con capas del JS) */
-    .js-secciones main > section:not(.armada) .tabla { border-top-color: transparent; }
-    .js-secciones main > section:not(.armada) .tabla th,
-    .js-secciones main > section:not(.armada) .tabla td { border-bottom-color: transparent; }
-    .js-secciones main > section:not(.armada) .captura__cuerpo { border-top-color: transparent; }
-    .js-secciones main > section:not(.armada) .captura__cuerpo::before { top: -1px; background-color: var(--rule); }
-
-    /* 7. Cómo trabajo: la línea naranja bajo cada número (el número es texto y queda a la vista) */
-    .js-secciones main > section:not(.armada) .paso::before { border-bottom-color: transparent; }
-    .js-secciones main > section:not(.armada) .paso::after {
-      inset-inline: var(--espacio-3);
-      top: calc(var(--espacio-3) + var(--titulo-2) + var(--espacio-2));
-      background-color: var(--accent);
-    }
-    .js-secciones main > section:not(.armada) .paso { position: relative; }
-
-    /* 8. Precios: el resaltado de la fila del diagnóstico (una capa por celda; en celular, dos mitades de la fila) */
-    .js-secciones main > section:not(.armada) .tabla__destacada th,
-    .js-secciones main > section:not(.armada) .tabla__destacada td {
-      position: relative;
-      isolation: isolate;
-      background-color: transparent;
-    }
-    .js-secciones main > section:not(.armada) .tabla__destacada th::after,
-    .js-secciones main > section:not(.armada) .tabla__destacada td::after,
-    .js-secciones main > section:not(.armada) tr.tabla__destacada::before,
-    .js-secciones main > section:not(.armada) tr.tabla__destacada::after {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      background-color: var(--paper-2);
-      clip-path: inset(0 100% 0 0);
-      pointer-events: none;
-    }
-    .js-secciones main > section:not(.armada) .tabla__destacada th::after,
-    .js-secciones main > section:not(.armada) .tabla__destacada td::after { inset: 0; }
-    @media (max-width: 639.98px) {
-      .js-secciones main > section:not(.armada) .tabla__destacada th::after,
-      .js-secciones main > section:not(.armada) .tabla__destacada td::after { display: none; }
-      .js-secciones main > section:not(.armada) tr.tabla__destacada {
-        position: relative;
-        isolation: isolate;
-        background-color: transparent;
-      }
-      .js-secciones main > section:not(.armada) tr.tabla__destacada::before { inset: 0 50% 0 0; }
-      .js-secciones main > section:not(.armada) tr.tabla__destacada::after { inset: 0 0 0 50%; }
-    }
-    @media (min-width: 640px) {
-      .js-secciones main > section:not(.armada) tr.tabla__destacada::before,
-      .js-secciones main > section:not(.armada) tr.tabla__destacada::after { display: none; }
-    }
-
-    /* 9. Quién: marcas de la foto y líneas de las preguntas */
-    .js-secciones main > section:not(.armada) .faq { border-top-color: transparent; }
-    .js-secciones main > section:not(.armada) .faq::before { top: -1px; background-color: var(--ink); }
-    .js-secciones main > section:not(.armada) .faq__item { border-bottom-color: transparent; }
-    .js-secciones main > section:not(.armada) .faq__item::after { bottom: -1px; background-color: var(--rule); }
+    /* 6 a 9 (trabajo, cómo trabajo, precios y quién) y el pie los arma escenas.js: sus estados «pendiente» viven más abajo, bajo js-escenas. */
 
     /* 10. Cierre: la línea naranja del título y el filete de arriba */
     .js-secciones main > section:not(.armada) .cierre__titulo { border-bottom-color: transparent; }
@@ -1044,21 +961,23 @@
       html.escenas-activa {
         scroll-snap-type: y proximity;
       }
-      .escenas-activa #sistemas .esc-ancla {
+      .escenas-activa .esc-ancla {
         scroll-margin-top: var(--esc-m, 0px);
       }
       /* El imán solo acerca: el JS pone esc-libre en el ancla cuando su película arranca, y deja de atraer (nadie queda atrapado con la rueda). */
-      .escenas-activa #sistemas .esc-ancla:not(.esc-libre) {
+      .escenas-activa .esc-ancla:not(.esc-libre) {
         scroll-snap-align: start;
       }
-      #sistemas.esc-compuesta .esc-sup {
+      .esc-compuesta .esc-sup {
         margin-block-start: var(--esc-sup);
       }
-      #sistemas.esc-compuesta .esc-inf {
+      .esc-compuesta .esc-inf {
         margin-block-end: var(--esc-inf);
       }
-      .js-escenas #sistemas {
+      .js-escenas {
         --esc-sombra: 0.18;
+      }
+      .js-escenas :is(#sistemas, #trabajo, #como-trabajo, #precios, #quien, main > section[aria-labelledby="problemas-titulo"], body > footer.pie) {
         position: relative;
       }
       .js-escenas #sistemas:not(.esc-1) :is(h2, .seccion__intro, .proceso__etapa:not(.esc-p2) > p),
@@ -1079,6 +998,97 @@
       }
       .js-escenas #sistemas:not(.armada) .fila:last-child {
         border-bottom-color: color-mix(in srgb, var(--rule) 45%, transparent);
+      }
+
+      /* ---- Las demás secciones (escenas.js las describe con datos): problemas, trabajo, cómo trabajo, precios, quién y el pie ----
+         Lo pendiente se ve en sombra y la película lo entinta; al terminar su escena, cada elemento recibe .esc-ok y vuelve a su aspecto real. */
+      .js-escenas :is(main > section[aria-labelledby="problemas-titulo"], #trabajo, #como-trabajo, #precios, #quien, body > footer.pie):not(.armada)
+        :is(h2, h3, p, summary, th, td, .enlace-accion:not(p > *)):not(.esc-ok) {
+        opacity: var(--esc-sombra);
+      }
+      /* Líneas (pseudo-elementos que dibuja un cursor) y sus sombras: el borde real se queda tenue y la tinta se dibuja encima. */
+      .js-escenas :is(.problemas, .problemas__fila, .captura__cuerpo, .paso, .faq, .faq__item, .pie):not(.esc-ok) {
+        position: relative;
+      }
+      .js-escenas .problemas:not(.esc-ok)::before,
+      .js-escenas .problemas__fila:not(.esc-ok)::after,
+      .js-escenas .captura__cuerpo:not(.esc-ok)::before,
+      .js-escenas .paso:not(.esc-ok)::after,
+      .js-escenas .faq:not(.esc-ok)::before,
+      .js-escenas .faq__item:not(.esc-ok)::after,
+      .js-escenas .pie:not(.esc-ok)::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        height: 1px;
+        transform: scaleX(0);
+        transform-origin: left;
+        pointer-events: none;
+      }
+      .js-escenas .problemas:not(.esc-ok) { border-top-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+      .js-escenas .problemas:not(.esc-ok)::before { top: -1px; background-color: var(--ink); }
+      .js-escenas .problemas__fila:not(.esc-ok) { border-bottom-color: color-mix(in srgb, var(--rule) 45%, transparent); }
+      .js-escenas .problemas__fila:not(.esc-ok)::after { bottom: -1px; background-color: var(--rule); }
+      .js-escenas .problemas__fila:not(.esc-ok)::before,
+      .js-escenas .paso:not(.esc-ok)::before { opacity: var(--esc-sombra); }
+      .js-escenas .captura__cuerpo:not(.esc-ok) { border-top-color: color-mix(in srgb, var(--rule) 45%, transparent); }
+      .js-escenas .captura__cuerpo:not(.esc-ok)::before { top: -1px; background-color: var(--rule); }
+      .js-escenas .paso:not(.esc-ok)::after {
+        inset-inline: var(--espacio-3);
+        top: calc(var(--espacio-3) + var(--titulo-2) + var(--espacio-2));
+        background-color: var(--accent);
+      }
+      .js-escenas .faq:not(.esc-ok) { border-top-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+      .js-escenas .faq:not(.esc-ok)::before { top: -1px; background-color: var(--ink); }
+      .js-escenas .faq__item:not(.esc-ok) { border-bottom-color: color-mix(in srgb, var(--rule) 45%, transparent); }
+      .js-escenas .faq__item:not(.esc-ok)::after { bottom: -1px; background-color: var(--rule); }
+      .js-escenas .pie:not(.esc-ok) { border-top-color: color-mix(in srgb, var(--rule) 45%, transparent); }
+      .js-escenas .pie:not(.esc-ok)::before { top: -1px; background-color: var(--rule); }
+      /* Tarjetas y hojas: sin sombra y con el borde tenue hasta que la película dibuja el anillo y la sombra (capas .arma-capa). El fondo se queda. */
+      .js-escenas :is(#trabajo .captura, #como-trabajo .hoja):not(.esc-ok) {
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--rule) 45%, transparent);
+      }
+      /* Marcas de corte y fotos: las marcas en sombra; la imagen a media tinta con una máscara cuyo frente dibuja el cursor en diagonal. */
+      .js-escenas :is(#trabajo .marcas__esq, #quien .foto .marcas__esq):not(.esc-ok) { opacity: var(--esc-sombra); }
+      .js-escenas :is(.captura__img, .foto__img):not(.esc-ok) {
+        mask-image: linear-gradient(135deg, #000 50%, rgb(0 0 0 / 0.18) 50%);
+        mask-size: 300% 300%;
+        mask-repeat: no-repeat;
+        mask-position: 100% 100%;
+      }
+      /* Tabla de precios: borde de arriba y líneas de las filas tenues; el cursor traza la tinta con capas. */
+      .js-escenas .tabla:not(.esc-ok) { border-top-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+      .js-escenas :is(.tabla tr, .tabla th, .tabla td):not(.esc-ok) { border-bottom-color: color-mix(in srgb, var(--rule) 45%, transparent); }
+      /* Resaltado del diagnóstico: una capa por celda (en celular, dos mitades de la fila) que se «escribe» de izquierda a derecha. */
+      .js-escenas .tabla__destacada:not(.esc-ok) :is(th, td) {
+        position: relative;
+        isolation: isolate;
+        background-color: transparent;
+      }
+      .js-escenas .tabla__destacada:not(.esc-ok) :is(th, td)::after,
+      .js-escenas tr.tabla__destacada:not(.esc-ok)::before,
+      .js-escenas tr.tabla__destacada:not(.esc-ok)::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        background-color: var(--paper-2);
+        clip-path: inset(0 100% 0 0);
+        pointer-events: none;
+      }
+      .js-escenas .tabla__destacada:not(.esc-ok) :is(th, td)::after { inset: 0; }
+      @media (max-width: 639.98px) {
+        .js-escenas .tabla__destacada:not(.esc-ok) :is(th, td)::after { display: none; }
+        .js-escenas tr.tabla__destacada:not(.esc-ok) {
+          position: relative;
+          isolation: isolate;
+          background-color: transparent;
+        }
+        .js-escenas tr.tabla__destacada:not(.esc-ok)::before { inset: 0 50% 0 0; }
+        .js-escenas tr.tabla__destacada:not(.esc-ok)::after { inset: 0 0 0 50%; }
+      }
+      @media (min-width: 640px) {
+        .js-escenas tr.tabla__destacada:not(.esc-ok)::before,
+        .js-escenas tr.tabla__destacada:not(.esc-ok)::after { display: none; }
       }
     }
   }

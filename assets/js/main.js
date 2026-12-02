@@ -7,7 +7,8 @@
  *      etapas, el resaltado de la fila del diagnóstico y las capturas dentro de su marco. El texto nunca se esconde.
  *      Hasta 4 s de animación por sección en escritorio y 2.5 s en celular (TOPE, TOPE_CEL), con 3 cursores en total en pantalla (2 en celular).
  *      Cada pieza arranca cuando ELLA está a la vista (IntersectionObserver por pieza); las que quedaron arriba se arman al instante; nada se arma por tiempo.
- *   3. «#sistemas» (#41) tiene su propio motor, assets/js/escenas.js: escenas con imán de scroll y una película fija que arranca ya acomodada.
+ *   3. «#sistemas» y las demás secciones salvo el cierre (problemas, trabajo, cómo trabajo, precios, quién y el pie) (#41) tienen su propio motor,
+ *      assets/js/escenas.js: escenas con imán de scroll y una película fija que arranca ya acomodada. Este motor solo arma el cierre.
  *   «Saltar» (o Escape) apaga los cursores en TODA la página durante esa visita; en la siguiente carga vuelven (sin memoria).
  * Los estados «desarmados» viven en home.css bajo .js-entrada y .js-secciones. Si algo falla, se quitan las clases y todo queda visible.
  */
@@ -378,172 +379,9 @@ const viaje = (d) => Math.min(130, Math.max(35, d * 0.45)); // ms que tarda un c
 const paso = (c, t, dur, ruta, partes) => ({ c, t, dur, ruta, partes });
 const linea = (c, host, pseudo, t, dur, x0, x1, y, eje = "scaleX") => paso(c, t, dur, [[0, x0, y], [dur, x1, y]], [{ host, pseudo, kf: { transform: [`${eje}(0)`, `${eje}(1)`] } }]);
 
-/* Une dos pasos en uno (el cursor termina el primero, viaja un momento y sigue con el segundo): menos pausas y menos entradas y salidas de cursor. */
-function unir(a, b, gap = 70) {
-  const off = a.dur + gap;
-  const partes = a.partes.map((x) => ({ ...x, dur: x.dur === undefined ? a.dur - (x.dt || 0) : x.dur }));
-  b.partes.forEach((x) => partes.push({ ...x, dt: (x.dt || 0) + off, dur: x.dur === undefined ? b.dur - (x.dt || 0) : x.dur }));
-  return paso(a.c, a.t, off + b.dur, [...a.ruta, ...b.ruta.map(([t, x, y, e]) => [t + off, x, y, e])], partes);
-}
-/* Agrupa pasos de dos en dos (cada par con el cursor que le toque: de dos en dos y alternando). */
-const pares = (lista, c0 = 0, alterna = 2) => {
-  const r = [];
-  for (let i = 0; i < lista.length; i += 2) {
-    const u = lista[i + 1] ? unir(lista[i], lista[i + 1]) : lista[i];
-    u.c = (c0 + (i / 2) % alterna) % 3;
-    r.push(u);
-  }
-  return r;
-};
-
-/* Tarjeta u hoja de una sola pasada: el cursor recorre el borde (cuatro lados, cada uno se dibuja detrás de la punta), después aparece la sombra
-   (capa con opacidad) y, si la tarjeta lleva marcas de corte, el cursor pasa por cada esquina y la marca se pega ahí. */
-function tarjeta(h, c, t, el, marcas = []) {
-  const q = h.r(el);
-  const T = 85; // ms por lado
-  const S = 110; // ms de la sombra
-  const M = 70; // ms por marca
-  // El borde se dibuja con el MISMO anillo final (caja de la tarjeta, mismo radio, box-shadow de 1 px) recortado con clip-path por una banda por lado:
-  // al terminar coincide con el anillo real, esquinas redondeadas incluidas.
-  const w = q.w;
-  const hg = q.h;
-  const anillo = (kf, dt) => ({ host: h.capa("arma-capa--anillo", q.l, q.t, w, hg), kf: { clipPath: kf }, dt, dur: T });
-  const partes = [
-    anillo([`inset(-2px ${w + 2}px ${hg - 4}px -2px)`, `inset(-2px -2px ${hg - 4}px -2px)`], 0),
-    anillo([`inset(-2px -2px ${hg + 2}px ${w - 4}px)`, `inset(-2px -2px -2px ${w - 4}px)`], T),
-    anillo([`inset(${hg - 4}px -2px -2px ${w + 2}px)`, `inset(${hg - 4}px -2px -2px -2px)`], 2 * T),
-    anillo([`inset(${hg + 2}px ${w - 4}px -2px -2px)`, `inset(-2px ${w - 4}px -2px -2px)`], 3 * T),
-  ];
-  const ruta = [[0, q.l, q.t], [T, q.r, q.t], [2 * T, q.r, q.b], [3 * T, q.l, q.b], [4 * T, q.l, q.t]];
-  partes.push({ host: h.capa("arma-capa--sombra", q.l, q.t, q.w, q.h), kf: { opacity: [0, 1] }, dt: 4 * T, dur: S });
-  let fin = 4 * T + S;
-  if (marcas.length) {
-    const sitios = [[q.l, q.t], [q.r, q.t], [q.l, q.b], [q.r, q.b]]; // nw, ne, sw, se (el orden del HTML)
-    [0, 1, 3, 2].forEach((k) => {
-      const [x, y] = sitios[k];
-      ruta.push([fin, x, y]);
-      partes.push({ host: marcas[k], kf: { opacity: [0, 1], transform: ["scale(2.2)", "scale(1)"] }, dt: fin, dur: M * 0.8 });
-      fin += M;
-    });
-    ruta.push([fin, q.l, q.t]);
-  } else ruta.push([fin, q.l, q.t]);
-  return paso(c, t, fin, ruta, partes);
-}
-
+/* Lo que arma este motor: solo el cierre. El resto de las secciones (problemas, #sistemas, #trabajo, #como-trabajo, #precios, #quien y el pie)
+   las arma escenas.js con datos. */
 const PLANES = [
-  {
-    // 3. Problemas: el filete de arriba y la línea bajo cada problema
-    busca: ".problemas",
-    plan(s, h) {
-      const ol = s.querySelector(".problemas");
-      const o = h.r(ol);
-      const v = [linea(0, ol, "::before", 0, 420, o.l, o.r, o.t)];
-      const filas = [...ol.querySelectorAll(".problemas__fila")].map((f, i) => {
-        const q = h.r(f);
-        return linea(1, f, "::after", 60 + i * 60, 330, q.l, q.r, q.b);
-      });
-      return v.concat(pares(filas, 1));
-    },
-  },
-  {
-    // 6. Trabajo: cada tarjeta (borde, sombra y marcas de corte con su cursor) y su captura revelada en diagonal
-    busca: ".trabajo",
-    plan(s, h) {
-      const v = [];
-      [...s.querySelectorAll(".trabajo")].forEach((card, i) => {
-        v.push(tarjeta(h, i % 2, 0, card, [...card.querySelectorAll(".marcas__esq")]));
-        const img = card.querySelector(".captura__img");
-        const marco = h.r(card.querySelector(".captura__marco"));
-        // Frente en diagonal: la punta recorre la diagonal del marco y el clip-path (un triángulo que crece) la sigue.
-        const diag = paso(2, i * 20, 300, [[0, marco.l, marco.t], [300, marco.r, marco.b]], [{ host: img, kf: { clipPath: ["polygon(0 0, 0 0, 0 0)", "polygon(0 0, 200% 0, 0 200%)"] } }]);
-        const cuerpo = card.querySelector(".captura__cuerpo");
-        if (cuerpo) {
-          const c = h.r(cuerpo);
-          v.push(unir(diag, linea(2, cuerpo, "::before", 60 + i * 20, 160, c.l, c.r, c.t), 50));
-        } else v.push(diag);
-      });
-      return v;
-    },
-  },
-  {
-    // 7. Cómo trabajo: borde y sombra de cada hoja, y la línea naranja bajo cada número
-    busca: ".pasos",
-    plan(s, h) {
-      const v = [];
-      [...s.querySelectorAll(".paso")].forEach((p, i) => {
-        const tj = tarjeta(h, i % 2, 0, p);
-        const q = h.r(p);
-        const cs = getComputedStyle(p);
-        const y = q.t + parseFloat(cs.paddingTop) + parseFloat(getComputedStyle(p, "::before").height) + parseFloat(getComputedStyle(p, "::before").paddingBottom);
-        v.push(unir(tj, linea(2, p, "::after", 40 + i * 20, 200, q.l + parseFloat(cs.paddingLeft), q.r - parseFloat(cs.paddingRight), y), 60));
-      });
-      return v;
-    },
-  },
-  {
-    // 8. Precios: un cursor traza las líneas de la tabla de arriba abajo; otro barre el resaltado del diagnóstico
-    busca: ".tabla__destacada",
-    plan(s, h) {
-      const v = [];
-      const tabla = s.querySelector(".tabla");
-      const tq = h.r(tabla);
-      const lineas = [[tq.t, "arma-capa--ink"]];
-      [...tabla.querySelectorAll("tr")].forEach((tr) => {
-        const q = h.r(tr);
-        if (q.h > 0) lineas.push([q.b - 1, ""]);
-      });
-      lineas.sort((a, b) => a[0] - b[0]); // de arriba abajo, sea cual sea el orden del DOM
-      // Las líneas se trazan de dos en dos, en serpentina (una de izquierda a derecha y la siguiente de derecha a izquierda); los pares se reparten entre dos cursores.
-      const trazos = lineas.map(([y, clase], i) => {
-        const atras = i % 2 === 1;
-        const host = h.capa(`${clase} ${atras ? "arma-capa--der" : ""}`.trim(), tq.l, y, tq.w, 1);
-        return paso(0, 0, 200, atras ? [[0, tq.r, y], [200, tq.l, y]] : [[0, tq.l, y], [200, tq.r, y]], [{ host, kf: { transform: ["scaleX(0)", "scaleX(1)"] } }]);
-      });
-      pares(trazos, 0).forEach((u) => v.push(u));
-      const fila = s.querySelector(".tabla__destacada");
-      const f = h.r(fila);
-      const dur = 420;
-      if (matchMedia("(max-width: 639.98px)").matches) {
-        v.push(paso(2, 0, dur, [[0, f.l, f.cy], [dur, f.r, f.cy]], [
-          { host: fila, pseudo: "::before", kf: { clipPath: ["inset(0 100% 0 0)", "inset(0 0 0 0)"] }, dt: 0, dur: dur / 2 },
-          { host: fila, pseudo: "::after", kf: { clipPath: ["inset(0 100% 0 0)", "inset(0 0 0 0)"] }, dt: dur / 2, dur: dur / 2 },
-        ]));
-      } else {
-        const partes = [...fila.children].map((celda) => {
-          const q = h.r(celda);
-          return { host: celda, pseudo: "::after", kf: { clipPath: ["inset(0 100% 0 0)", "inset(0 0 0 0)"] }, dt: ((q.l - f.l) / f.w) * dur, dur: (q.w / f.w) * dur };
-        });
-        v.push(paso(2, 0, dur, [[0, f.l, f.cy], [dur, f.r, f.cy]], partes));
-      }
-      return v;
-    },
-  },
-  {
-    // 9. Quién: marcas de corte de la foto y líneas de las preguntas
-    busca: ".faq",
-    plan(s, h) {
-      const v = [];
-      const foto = s.querySelector(".foto");
-      if (foto) {
-        const q = h.r(foto);
-        const esq = [...foto.querySelectorAll(".marcas__esq")];
-        const sitios = [[q.l, q.t], [q.r, q.t], [q.l, q.b], [q.r, q.b]];
-        const orden = [0, 1, 3, 2];
-        v.push(paso(0, 0, 70 * 4, orden.map((k, n) => [n * 70, sitios[k][0], sitios[k][1]]), orden.map((k, n) => ({ host: esq[k], kf: { opacity: [0, 1], transform: ["scale(2.2)", "scale(1)"] }, dt: n * 70, dur: 60 }))));
-        // La foto se revela igual que las capturas de «Trabajo»: un cursor recorre la diagonal del marco y el clip-path lo sigue.
-        const img = foto.querySelector(".foto__img");
-        if (img) v.push(paso(2, 40, 320, [[0, q.l, q.t], [320, q.r, q.b]], [{ host: img, kf: { clipPath: ["polygon(0 0, 0 0, 0 0)", "polygon(0 0, 200% 0, 0 200%)"] } }]));
-      }
-      const faq = s.querySelector(".faq");
-      const f = h.r(faq);
-      v.push(linea(1, faq, "::before", 0, 380, f.l, f.r, f.t));
-      const items = [...faq.querySelectorAll(".faq__item")].map((it, i) => {
-        const q = h.r(it);
-        return linea(1, it, "::after", 60 + i * 60, 280, q.l, q.r, q.b);
-      });
-      return v.concat(pares(items, 1));
-    },
-  },
   {
     // 10. Cierre: la línea naranja del título y el filete de arriba
     busca: ".cierre__titulo",
@@ -1140,7 +978,7 @@ try {
 } catch (e) {
   html.classList.remove("js-secciones");
 }
-/* 3. Escenas (#41): «#sistemas» no la arma el motor de arriba sino assets/js/escenas.js (imán de scroll + película fija con cursores).
+/* 3. Escenas (#41): «#sistemas», problemas, trabajo, cómo trabajo, precios, quién y el pie no los arma el motor de arriba sino assets/js/escenas.js (imán de scroll + película fija con cursores).
    Se carga aparte y con import() dinámico: si falla, solo se quita js-escenas y el resto de las animaciones sigue igual. */
 const apagarSecciones = apagar;
 let alApagar = null;
@@ -1154,7 +992,7 @@ const escenasFallo = () => {
   document.getElementById("sistemas")?.classList.add("armada");
 };
 if (html.classList.contains("js-escenas")) {
-  import("./escenas.js?v=5b64351515")
+  import("./escenas.js?v=3feaf22161")
     .then((m) => {
       alApagar = m.iniciarEscenas({
         crearCursor,

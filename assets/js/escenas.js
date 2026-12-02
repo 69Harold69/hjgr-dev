@@ -1,16 +1,17 @@
 /*
- * escenas.js (#41): «De la cotización a la entrega, en un solo sistema» (#sistemas) como ESCENAS, sin librerías.
+ * escenas.js (#41): las secciones de la home como ESCENAS, sin librerías.
  *
  *  - Imán: el CSS (scroll-snap-type: y proximity, solo con la clase escenas-activa) acomoda cada escena al soltar el scroll. Aquí NO se mueve el scroll.
  *  - Arranque: la película de una escena solo arranca cuando la escena ya quedó acomodada (scrollend o quietud del scroll, y su ancla
  *    cerca de scroll-padding-top). Si se pasa de largo sin detenerse, se completa al instante; si se va hacia arriba, igual.
- *  - La película es una línea de tiempo FIJA (3.5 s en escritorio, 3 s en celular): no depende del scroll, sin colas ni esperas por pieza.
- *  - Los cursores arman TODO: títulos letra por letra, párrafos palabra por palabra, líneas, marcas y filas como en el resto del sitio.
- *  - El texto real nunca se toca: se oculta con opacity (CSS, solo bajo js-escenas) y la película lo «reescribe» en una capa de
- *    cursores aria-hidden con una copia idéntica (mismas medidas) cortada en letras/palabras. Al terminar la copia se quita y el original se muestra.
+ *  - La película es una línea de tiempo FIJA (~3.5 s en escritorio, ~3 s en celular): no depende del scroll, sin colas ni esperas por pieza.
+ *  - Los cursores arman TODO: títulos letra por letra, párrafos palabra por palabra, líneas, marcos, marcas y capturas como en el resto del sitio.
+ *  - El texto real nunca se toca: se ve en «sombra» (CSS, solo bajo js-escenas) y la película lo «entinta» con una copia aria-hidden dentro
+ *    de la capa de cursores, cortada en letras/palabras. Al terminar la copia se quita y el original queda a plena tinta.
  *
- * Una escena es una definición: qué banderas arma (esc-1, esc-2, esc-3 en la sección), qué tramo ocupa y su secuencia (función de pistas).
- * Para sumar otra sección: otra lista de ESCENAS con su ancla, su tramo y su secuencia.
+ * Una escena es DATOS: la sección (selector) y sus UNIDADES (bloques en orden de lectura: qué se escribe y qué se dibuja de cada uno; ver
+ * GENERICAS). El motor reparte las unidades en escenas que caben bajo la barra (partir), compone el aire (componerGenerica) y arma la película
+ * (secuenciaGenerica). #sistemas conserva sus secuencias a mano (etapas con su línea) porque su aspecto ya está aprobado.
  * Todo vive en memoria; no se guarda nada entre cargas.
  */
 const html = document.documentElement;
@@ -24,25 +25,30 @@ const SALTO = 450; // ms: si un cursor espera más que esto entre dos gestos, sa
 const QUIETO = 100; // ms de scroll quieto para dar por acomodada la escena
 const QUIETO_LARGO = 450; // ms: sin acomodarse, si la mitad o más de la escena está a la vista
 const SOMBRA = 0.18; // opacidad de la «sombra» del texto y las marcas de una escena pendiente (la misma de --esc-sombra en home.css)
+const TOLERANCIA = 0.08; // una escena puede pasarse 8 % del alto útil antes de partirla (lo que asoma abajo se entinta al terminar)
 
 /* Propiedades tipográficas que se copian a la capa de texto para que mida EXACTAMENTE lo mismo que el original. */
 const PROPS = [
   "font-family", "font-size", "font-weight", "font-style", "font-stretch", "font-variation-settings", "font-feature-settings",
   "font-kerning", "font-variant-ligatures", "font-variant-numeric", "font-optical-sizing", "letter-spacing", "word-spacing", "line-height",
   "text-align", "text-transform", "text-wrap", "white-space", "hyphens", "word-break", "overflow-wrap", "color", "text-indent",
-  "text-rendering", "padding-top", "padding-right", "padding-bottom", "padding-left",
+  "text-rendering", "padding-top", "padding-right", "padding-bottom", "padding-left", "text-decoration-line", "text-decoration-color",
+  "text-decoration-thickness", "text-underline-offset",
 ];
+/* Lo que una etiqueta en línea (un enlace dentro de un párrafo) aporta al aspecto de su texto. */
+const PROPS_EN_LINEA = ["color", "font-weight", "font-style", "font-family", "text-decoration-line", "text-decoration-color", "text-decoration-thickness", "text-underline-offset"];
 
-/* ---------------------------------------------------------------------------------------------
-   Definición de las escenas de #sistemas
-   --------------------------------------------------------------------------------------------- */
 const $ = (s, sel) => s.querySelector(sel);
 const $$ = (s, sel) => [...s.querySelectorAll(sel)];
 const etapas = (s) => $$(s, ".proceso__etapa");
 const enPantalla = (el) => el.getBoundingClientRect().top < innerHeight - 16; // lo que queda bajo el borde de abajo no hace falta escribirlo: se entinta al terminar
+const arribaPx = () => parseFloat(getComputedStyle(html).scrollPaddingTop) || 88;
 
+/* ---------------------------------------------------------------------------------------------
+   #sistemas: sus escenas se describen a mano (sus secuencias siguen siendo las aprobadas)
+   --------------------------------------------------------------------------------------------- */
 /* Plan del corte en escenas. Escritorio y tableta (≥ 768 px): [título + entrada + seis etapas] y [lista].
-   Celular: [título + entrada + etapas 1..k] y [etapas k+1..6 + «Otros sistemas»]; k sale de MEDIR (ver componer): el máximo que cabe bajo la barra
+   Celular: [título + entrada + etapas 1..k] y [etapas k+1..6 + «Otros sistemas»]; k sale de MEDIR (ver componerSistemas): el máximo que cabe bajo la barra
    (si caben las seis, k = 6 y la lista es una escena aparte). */
 const plan = { k: 6 };
 function escenasDe() {
@@ -171,38 +177,366 @@ function secuenciaFinal(h, def) {
 }
 
 /* ---------------------------------------------------------------------------------------------
+   Las demás secciones: escenas descritas con DATOS
+   ---------------------------------------------------------------------------------------------
+   Cada sección lista sus UNIDADES en orden de lectura. Una unidad es un bloque que no se parte entre dos escenas:
+     caja / cada   selector del bloque (uno, o uno por cada coincidencia); su caja decide cuánto mide la escena.
+     escribe       [[modo, selector, etiqueta]]: texto que escriben los cursores. modo: "letras" (títulos) o "palabras" (párrafos, celdas, enlaces).
+                   El selector "&" es el propio bloque. Todo texto sin escribir sigue en sombra hasta que su escena termina.
+     tarjeta       borde (anillo recortado), sombra y marcas de corte de la tarjeta, con un cursor recorriendo el borde.
+     captura       selector de la imagen que se revela en diagonal (máscara que sigue al cursor); marcas: solo las marcas de corte.
+     linea         "::after": la línea de abajo del bloque; lineaSup: selector cuyo ::before es una línea de arriba.
+     numero        el número (contador ::before) del bloque aparece; raya: la línea naranja bajo ese número.
+     fila / resalta  líneas de la tabla de precios (capas) y el resaltado de la fila del diagnóstico.
+     previo        [["linea", selector, pseudo]] o [["capaTinta", selector]]: líneas que cuelgan de un contenedor y se trazan con el primer bloque.
+     ok            otros elementos que también quedan a plena tinta cuando termina la escena ("&sec" = la sección).
+   Todo lo que está dentro de un bloque recibe .esc-ok al terminar su escena (el CSS lo deja de ver en sombra). */
+const L = "letras";
+const P = "palabras";
+const GENERICAS = [
+  {
+    clave: "problemas",
+    sel: 'main > section[aria-labelledby="problemas-titulo"]',
+    unidades: [
+      { caja: "h2", escribe: [[L, "&", "bloque"]] },
+      { cada: ".problemas__fila", numero: true, linea: "::after", escribe: [[P, ".problemas__frase"], [P, ".enlace-accion"]], previo: [["linea", ".problemas", "::before"]], ok: [".problemas"] },
+    ],
+  },
+  {
+    clave: "trabajo",
+    sel: "#trabajo",
+    unidades: [
+      { caja: "h2", escribe: [[L, "&", "bloque"]] },
+      { cada: ".trabajo", tarjeta: true, captura: ".captura__img", lineaSup: ".captura__cuerpo", escribe: [[L, "h3"], [P, ".captura__cuerpo p"], [P, ".enlace-accion"]] },
+    ],
+  },
+  {
+    clave: "como",
+    sel: "#como-trabajo",
+    unidades: [
+      { caja: "h2", escribe: [[L, "&", "bloque"]] },
+      { cada: ".paso", tarjeta: true, numero: true, raya: true, escribe: [[L, "h3"], [P, "p"]] },
+    ],
+  },
+  {
+    clave: "precios",
+    sel: "#precios",
+    unidades: [
+      { caja: "h2", escribe: [[L, "&", "bloque"]] },
+      { cada: ".tabla tr", fila: true, resalta: true, escribe: [[L, "th"], [P, "td"]], previo: [["capaTinta", ".tabla"]], ok: [".tabla", ".tabla caption"] },
+      { caja: ".precios__notas", escribe: [[P, "p"]] },
+    ],
+  },
+  {
+    clave: "quien",
+    sel: "#quien",
+    unidades: [
+      { caja: "h2", escribe: [[L, "&", "bloque"]] },
+      { caja: ".foto", marcas: true, captura: ".foto__img" },
+      { cada: ".quien__texto > p", escribe: [[P, "&"]] },
+      { caja: ".quien__faq", escribe: [[L, "&"]] },
+      { cada: ".faq__item", linea: "::after", escribe: [[P, "summary"]], previo: [["linea", ".faq", "::before"]], ok: [".faq"] },
+    ],
+  },
+  {
+    clave: "pie",
+    sel: "body > footer.pie",
+    sinAncla: true,
+    unidades: [{ cada: ".pie__interior p", escribe: [[P, "&"]], previo: [["linea", "&sec", "::before"]], ok: ["&sec", ".pie__interior"] }],
+  },
+];
+const SECCIONES = [{ clave: "sistemas", sel: "#sistemas", sistemas: true }, ...GENERICAS];
+
+/* Expande los datos de una sección en unidades medibles (con sus textos y elementos). */
+function unidadesDe(sec, conf) {
+  const us = [];
+  const huerfanos = [];
+  for (const d of conf.unidades) {
+    const els = d.cada ? $$(sec, d.cada) : [$(sec, d.caja)];
+    let primero = true;
+    els.forEach((el, i) => {
+      if (!el) return;
+      const q = el.getBoundingClientRect();
+      const ok = [el, ...$$(el, "*")];
+      if (i === 0) (d.ok || []).forEach((s) => (s === "&sec" ? ok.push(sec) : ok.push(...$$(sec, s))));
+      if (q.height < 4 || q.width < 4) {
+        huerfanos.push(...ok); // oculto a la vista (p. ej. el encabezado de la tabla en celular): queda a tinta con la primera escena
+        return;
+      }
+      const textos = (d.escribe || []).flatMap(([modo, sel, etq]) => (sel === "&" ? [el] : $$(el, sel)).map((t) => ({ modo, el: t, etq })));
+      us.push({ d, el, i, textos, ok, primero });
+      primero = false;
+    });
+  }
+  return { us, huerfanos };
+}
+
+/* Escenas = trozos contiguos de unidades que caben en el alto útil A. Las unidades que comparten renglón (dos tarjetas lado a lado) viajan juntas.
+   Programación dinámica: primero el menor número de escenas; a igualdad, la que deja menos aire sobrante repartido. */
+function partir(us, A, y0) {
+  const rc = (u) => {
+    const q = u.el.getBoundingClientRect();
+    return { top: q.top - y0, bottom: q.bottom - y0, left: q.left };
+  };
+  const paq = [];
+  for (const u of us) {
+    const q = rc(u);
+    const p = paq[paq.length - 1];
+    if (p && q.top < p.bottom - 2) {
+      p.us.push(u);
+      p.bottom = Math.max(p.bottom, q.bottom);
+    } else paq.push({ us: [u], top: q.top, bottom: q.bottom });
+  }
+  const n = paq.length;
+  const dp = Array(n + 1).fill(Infinity);
+  const prev = Array(n + 1).fill(0);
+  dp[0] = 0;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 0; j < i; j++) {
+      const H = paq[i - 1].bottom - paq[j].top;
+      if (H > A * (1 + TOLERANCIA) && i - j > 1) continue;
+      const costo = dp[j] + 1e6 + (i < n ? 4 : 1) * Math.max(0, A - H) ** 2; // el aire que sobra en una escena que no es la última queda arriba, vacío: pesa más
+      if (costo < dp[i]) {
+        dp[i] = costo;
+        prev[i] = j;
+      }
+    }
+  }
+  const grupos = [];
+  for (let i = n; i > 0; i = prev[i]) grupos.unshift(paq.slice(prev[i], i));
+  return grupos.map((g) => ({ paq: g, us: g.flatMap((p) => p.us), top: g[0].top, bottom: Math.max(...g.map((p) => p.bottom)), rc }));
+}
+
+/* Carril de texto de cada unidad de un renglón: la primera columna con texto escribe el cursor 0 y la segunda el 2 (en celular todo va con el 0). */
+function asignarCarriles(grupo) {
+  grupo.paq.forEach((p) => {
+    const cols = [];
+    p.us.forEach((u) => {
+      u.col = Math.round(grupo.rc(u).left / 24);
+      if (u.textos.length && !cols.includes(u.col)) cols.push(u.col);
+    });
+    cols.sort((a, b) => a - b);
+    p.us.forEach((u) => (u.carril = cols.indexOf(u.col) % 2 === 1 ? 2 : 0));
+  });
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Secuencia de una escena descrita con datos
+   --------------------------------------------------------------------------------------------- */
+const natTexto = (tx) => (tx.modo === L ? Math.max(180, tx.el.textContent.trim().length * 24) : Math.max(220, tx.el.textContent.trim().length * 7 + 60));
+
+/* Qué hay que dibujar de una unidad: [{ nat, hacer(t0, t1) }] en el orden en que conviene hacerlo (el cursor 1 dibuja). */
+function graficosDe(h, u) {
+  const sec = h.sec;
+  const g = [];
+  const d = u.d;
+  if (u.primero) {
+    (d.previo || []).forEach(([tipo, sel, pseudo]) => {
+      const el = sel === "&sec" ? sec : $(sec, sel);
+      if (!el) return;
+      if (tipo === "linea") g.push({ nat: 240, hacer: (t0, t1) => ((q) => h.trazo(1, el, pseudo, q.l, q.r, q.t, t0, t1))(h.r(el)) });
+      else g.push({ nat: 240, hacer: (t0, t1) => ((q) => h.capaLinea(1, q.l, q.r, q.t, t0, t1, "arma-capa--ink", false))(h.r(el)) });
+    });
+  }
+  const esq = $$(u.el, ".marcas__esq");
+  if (d.tarjeta) g.push({ nat: esq.length ? 720 : 450, hacer: (t0, t1) => h.tarjeta(1, u.el, t0, t1, esq) });
+  if (d.marcas) g.push({ nat: 300, hacer: (t0, t1) => h.marcas(1, u.el, esq, t0, t1) });
+  if (d.captura) {
+    const img = $(u.el, d.captura);
+    if (img) g.push({ nat: 480, hacer: (t0, t1) => h.mascara(1, img, t0, t1) });
+  }
+  if (d.numero) g.push({ nat: 110, hacer: (t0, t1) => h.numero(1, u.el, t0, t1) });
+  if (d.raya) g.push({ nat: 220, hacer: (t0, t1) => h.raya(1, u.el, t0, t1) });
+  if (d.lineaSup) {
+    const el = $(u.el, d.lineaSup);
+    if (el) g.push({ nat: 200, hacer: (t0, t1) => ((q) => h.trazo(1, el, "::before", q.l, q.r, q.t, t0, t1))(h.r(el)) });
+  }
+  if (d.linea) g.push({ nat: 220, hacer: (t0, t1) => ((q) => h.trazo(1, u.el, d.linea, q.l, q.r, q.b, t0, t1))(h.r(u.el)) });
+  if (d.fila) {
+    const tabla = $(sec, ".tabla");
+    g.push({
+      nat: 170,
+      hacer: (t0, t1) => {
+        const q = h.r(u.el);
+        const tq = h.r(tabla);
+        h.capaLinea(1, tq.l, tq.r, q.b - 1, t0, t1, "", u.i % 2 === 1);
+      },
+    });
+  }
+  if (d.resalta && u.el.classList.contains("tabla__destacada")) g.push({ nat: 440, hacer: (t0, t1) => h.resalta(1, u.el, t0, t1) });
+  return g;
+}
+
+/* La película de una escena con datos. Tiempos «naturales» por cursor (texto: 0 y 2; dibujo: 1) que se reparten a ritmo parejo en la duración de
+   la escena: todos los cursores terminan juntos, sin huecos. */
+function secuenciaGenerica(h, def) {
+  const chico = h.chico;
+  const Dmax = chico ? 3000 : 3500;
+  let us = def.unidades.filter(enPantallaU);
+  if (!us.length) us = [def.unidades[0]];
+  const tT = [0, 0, 0];
+  let tG = 0;
+  const pasos = [];
+  for (const u of us) {
+    const ct = chico ? 0 : u.carril;
+    const gf = graficosDe(h, u);
+    const s0 = tT[ct];
+    let g0 = Math.max(tG, s0 - 120);
+    const gIni = g0;
+    for (const g of gf) {
+      pasos.push({ cur: 1, t0: g0, t1: g0 + g.nat, g });
+      g0 += g.nat;
+    }
+    tG = g0;
+    let s = Math.max(s0, gIni + (gf.length ? Math.min(gf[0].nat, 300) * 0.4 : 0));
+    for (const tx of u.textos) {
+      const nat = natTexto(tx);
+      pasos.push({ cur: ct, t0: s, t1: s + nat, tx });
+      s += nat + 30;
+    }
+    tT[ct] = s;
+  }
+  const fin = Math.max(tG, tT[0], tT[2], 1);
+  const cola = SALIDA + 20;
+  const meta = clamp(INICIO + cola + fin * 2.2, Dmax * 0.85, Dmax);
+  const f = Math.max(0.3, (meta - INICIO - cola) / fin);
+  h.dur(Math.round(INICIO + cola + fin * f));
+  for (const p of pasos) {
+    const t0 = INICIO + p.t0 * f;
+    const t1 = INICIO + p.t1 * f;
+    if (p.tx) h.texto(p.tx.modo, p.cur, p.tx.el, t0, t1, p.tx.etq);
+    else p.g.hacer(t0, t1);
+  }
+}
+const enPantallaU = (u) => enPantalla(u.el);
+
+/* ---------------------------------------------------------------------------------------------
+   Composición de una sección descrita con datos: reparte en escenas, centra cada una y deja el imán
+   --------------------------------------------------------------------------------------------- */
+const MARCAS = ["--esc-sup", "--esc-inf", "--esc-m"];
+function limpiarCompuesta(sec) {
+  $$(sec, ".esc-ancla, .esc-sup, .esc-inf, .esc-p2").forEach((el) => {
+    el.classList.remove("esc-ancla", "esc-libre", "esc-sup", "esc-inf", "esc-p2");
+    MARCAS.forEach((v) => el.style.removeProperty(v));
+  });
+}
+const poner = (el, cls, vars) => {
+  if (cls) el.classList.add(cls);
+  Object.entries(vars).forEach(([k, v]) => el.style.setProperty(k, `${Math.max(0, Math.round(v))}px`));
+};
+
+function componerGenerica(S) {
+  const { sec, conf } = S;
+  limpiarCompuesta(sec);
+  const { us, huerfanos } = unidadesDe(sec, conf);
+  const ySec = sec.getBoundingClientRect().top;
+  const A = Math.min(innerHeight, html.clientHeight || innerHeight) - arribaPx();
+  const grupos = partir(us, conf.sinAncla ? 1e6 : A, ySec);
+  grupos.forEach(asignarCarriles);
+  const cont = $(sec, ".contenedor");
+  const primero = cont && cont.firstElementChild;
+  const ultimo = cont && cont.lastElementChild;
+  const n = grupos.length;
+  if (!conf.sinAncla && primero && ultimo) {
+    const padArr = primero.getBoundingClientRect().top - ySec;
+    const padAbj = sec.getBoundingClientRect().bottom - ultimo.getBoundingClientRect().bottom;
+    grupos.forEach((g, i) => {
+      const e = Math.max(0, A - (g.bottom - g.top));
+      const gap = i < n - 1 ? grupos[i + 1].top - g.bottom : 0;
+      const B = i < n - 1 ? Math.min(Math.floor(e / 2), Math.max(0, gap - 6)) : Math.floor(e / 2); // el aire de abajo no deja asomar la escena siguiente
+      const T = e - B;
+      poner(g.us[0].el, "esc-ancla", { "--esc-m": T });
+      if (i === 0 && T > padArr) poner(primero, "esc-sup", { "--esc-sup": T - padArr });
+      if (i === n - 1 && B > padAbj) poner(ultimo, "esc-inf", { "--esc-inf": B - padAbj });
+    });
+  }
+  const Dmax = esChico() ? 3000 : 3500;
+  S.defs = grupos.map((g, i) => {
+    const elementos = [...new Set([...g.us.flatMap((u) => u.ok), ...(i === 0 ? huerfanos : [])])];
+    const def = {
+      id: `${conf.clave}-${i + 1}`,
+      S,
+      sec,
+      unidades: g.us,
+      elementos,
+      dur: Dmax,
+      secuencia: secuenciaGenerica,
+      ancla: () => (conf.sinAncla ? null : g.us[0].el),
+      caja: () => {
+        const qs = g.us.map((u) => u.el.getBoundingClientRect());
+        const top = Math.min(...qs.map((q) => q.top));
+        const bottom = Math.max(...qs.map((q) => q.bottom));
+        return { top, bottom, h: bottom - top };
+      },
+    };
+    def.listo = elementos.every((e) => e.classList.contains("esc-ok"));
+    return def;
+  });
+  sec.classList.add("esc-compuesta");
+  sec.dataset.escN = String(n);
+  sec.dataset.escPlan = grupos.map((g) => Math.round(g.bottom - g.top)).join(",");
+}
+
+/* ---------------------------------------------------------------------------------------------
    Película: construye (y reproduce) la línea de tiempo de una escena
    --------------------------------------------------------------------------------------------- */
 function crearPelicula(api, sec, def, { rapido }) {
   const chico = esChico();
-  const D = def.dur;
+  let D = def.dur;
   const caja = sec.getBoundingClientRect();
   const r = (el) => {
-    const q = (el instanceof Element ? el : el).getBoundingClientRect();
+    const q = el.getBoundingClientRect();
     return { l: q.left - caja.left, r: q.right - caja.left, t: q.top - caja.top, b: q.bottom - caja.top, w: q.width, h: q.height, cx: q.left - caja.left + q.width / 2, cy: q.top - caja.top + q.height / 2 };
   };
   const capa = document.createElement("div");
   capa.className = "cursores-seccion";
   capa.setAttribute("aria-hidden", "true");
   if (!rapido) sec.append(capa); // en el documento desde el inicio: la copia del texto se mide ahí
-  const visuales = []; // animaciones de líneas y marcas: se quedan (fill) hasta que la sección queda armada
+  const generica = !!def.unidades;
   const efimeras = []; // letras, palabras y recorrido del cursor: se cancelan al terminar
+  const visuales = generica ? efimeras : []; // #sistemas: líneas y marcas se quedan (fill) hasta que la sección queda armada
   const clones = []; // copias de la línea de etapas que la «entintan»: se quedan hasta que la sección queda armada
   const pistas = [[], [], []]; // por cursor: [t, x, y, dy de la etiqueta | undefined]
   const rotulos = ["", "", ""]; // posición de la etiqueta del cursor
   const fantasmas = [];
-  const crea = (el, pseudo, kf, t0, t1, easing = "linear") => {
-    const a = el.animate(kf, { delay: t0, duration: Math.max(1, t1 - t0), fill: "both", easing, ...(pseudo ? { pseudoElement: pseudo } : {}) });
-    return a;
+  const crea = (el, pseudo, kf, t0, t1, easing = "linear") => el.animate(kf, { delay: t0, duration: Math.max(1, t1 - t0), fill: "both", easing, ...(pseudo ? { pseudoElement: pseudo } : {}) });
+
+  /* Posición del primer o último carácter visible de un bloque (para comprobar que la copia cae justo encima del original). */
+  const rectCar = (raiz, ultimo) => {
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    let nodo = null;
+    let tn;
+    while ((tn = w.nextNode())) {
+      if (/\S/.test(tn.textContent)) {
+        nodo = tn;
+        if (!ultimo) break;
+      }
+    }
+    if (!nodo) return null;
+    const txt = nodo.textContent;
+    let i = ultimo ? txt.length - 1 : 0;
+    while (i > 0 && i < txt.length - 1 && /\s/.test(txt[i])) i += ultimo ? -1 : 1;
+    const rg = document.createRange();
+    rg.setStart(nodo, i);
+    rg.setEnd(nodo, i + 1);
+    return rg.getBoundingClientRect();
   };
 
-  /* Copia exacta del texto de un bloque (misma caja, misma tipografía) cortada en unidades; no toca el original. */
+  /* Copia exacta del texto de un bloque (misma caja y tipografía, enlaces incluidos) cortada en unidades; no toca el original. */
   function fantasma(el, modo) {
     const q = el.getBoundingClientRect();
+    if (q.width < 1 || q.height < 1) return null;
+    const pc = getComputedStyle(el, "::before").content;
+    if (pc && pc !== "none" && pc !== "normal") return null; // celdas con etiqueta (celular): se revelan enteras
     const cs = getComputedStyle(el);
     const ov = document.createElement("div");
     ov.className = "esc-fantasma";
     PROPS.forEach((p) => ov.style.setProperty(p, cs.getPropertyValue(p)));
+    const flex = /flex/.test(cs.display);
+    if (flex) {
+      ov.style.setProperty("display", "flex");
+      ["align-items", "justify-content", "min-height", "column-gap"].forEach((p) => ov.style.setProperty(p, cs.getPropertyValue(p)));
+    }
     ov.style.position = "absolute";
     ov.style.left = `${q.left - caja.left}px`;
     ov.style.top = `${q.top - caja.top}px`;
@@ -211,36 +545,70 @@ function crearPelicula(api, sec, def, { rapido }) {
     ov.style.boxSizing = "border-box";
     ov.style.pointerEvents = "none";
     const unidades = [];
-    el.textContent.split(/(\s+)/).forEach((tr) => {
-      if (!tr) return;
-      if (/^\s+$/.test(tr)) return ov.append(document.createTextNode(" "));
-      if (modo === "palabras") {
-        const sp = document.createElement("span");
-        sp.textContent = tr;
-        ov.append(sp);
-        unidades.push(sp);
-      } else
-        for (const ch of tr) {
+    const trocea = (txt, padre) =>
+      txt.split(/(\s+)/).forEach((tr) => {
+        if (!tr) return;
+        if (/^\s+$/.test(tr)) return padre.append(document.createTextNode(" "));
+        if (modo === "palabras") {
           const sp = document.createElement("span");
-          sp.textContent = ch;
-          ov.append(sp);
+          sp.textContent = tr;
+          padre.append(sp);
           unidades.push(sp);
+        } else
+          for (const ch of tr) {
+            const sp = document.createElement("span");
+            sp.textContent = ch;
+            padre.append(sp);
+            unidades.push(sp);
+          }
+      });
+    const construye = (nodo, padre) => {
+      nodo.childNodes.forEach((n) => {
+        if (n.nodeType === 3) trocea(n.textContent, padre);
+        else if (n.nodeType === 1 && n.getAttribute("aria-hidden") !== "true") {
+          const sp = document.createElement("span");
+          const cn = getComputedStyle(n);
+          PROPS_EN_LINEA.forEach((p) => sp.style.setProperty(p, cn.getPropertyValue(p)));
+          padre.append(sp);
+          construye(n, sp);
         }
-    });
-    capa.append(ov);
-    const m = ov.getBoundingClientRect();
-    if (Math.abs(m.height - q.height) > 1 || Math.abs(m.width - q.width) > 1 || !unidades.length) {
-      ov.remove(); // no mide igual: se revela el bloque entero (nunca se arriesga el diseño)
-      return null;
+      });
+    };
+    let raiz = ov;
+    if (flex) {
+      raiz = document.createElement("span");
+      ov.append(raiz);
     }
-    fantasmas.push(ov);
-    return unidades;
+    construye(el, raiz);
+    capa.append(ov);
+    // La copia debe caer EXACTAMENTE sobre el original: se alinea con el primer carácter y se comprueba con el último.
+    const o1 = rectCar(el, false);
+    const m1 = rectCar(ov, false);
+    if (o1 && m1 && unidades.length) {
+      const dx = o1.left - m1.left;
+      const dy = o1.top - m1.top;
+      if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
+        ov.style.left = `${q.left - caja.left + dx}px`;
+        ov.style.top = `${q.top - caja.top + dy}px`;
+      }
+      const o2 = rectCar(el, true);
+      const m2 = rectCar(ov, true);
+      if (o2 && m2 && Math.abs(o2.left - m2.left) <= 3 && Math.abs(o2.top - m2.top) <= 2) {
+        fantasmas.push(ov);
+        return unidades;
+      }
+    }
+    ov.remove(); // no mide igual: se revela el bloque entero (nunca se arriesga el diseño)
+    return null;
   }
 
   const h = {
     sec,
     chico,
-    D,
+    dur(ms) {
+      D = ms;
+      def.dur = ms;
+    },
     r,
     punto(c, t, x, y) {
       pistas[c].push([t, x, y]);
@@ -253,22 +621,23 @@ function crearPelicula(api, sec, def, { rapido }) {
       if (rapido) return;
       const us = fantasma(el, modo);
       if (!us) {
-        const a = crea(el, null, { opacity: [SOMBRA, 1] }, t0, t1);
-        efimeras.push(a);
+        efimeras.push(crea(el, null, { opacity: [SOMBRA, 1] }, t0, t1));
         const q = r(el);
         h.punto(c, t0, q.l, q.cy);
         h.punto(c, t1, q.r, q.cy);
         return;
       }
       const n = us.length;
+      const b = r(el);
+      const cabeArriba = el.getBoundingClientRect().top - 30 >= arribaPx() + 2; // si arriba queda tapado por la barra, la etiqueta va debajo del bloque
       us.forEach((u, i) => {
         const t = t0 + (i * (t1 - t0)) / n;
         efimeras.push(crea(u, null, { opacity: [0, 1] }, t, t + 40));
         const q = u.getBoundingClientRect();
         // La punta queda justo después de la unidad que acaba de aparecer, a la altura de su base.
         const y = q.bottom - caja.top - 3;
-        // etq "bloque": la etiqueta queda fija sobre el bloque (lado libre), no encima del texto que se escribe
-        pistas[c].push([t, q.right - caja.left + 1, y, etq === "bloque" ? r(el).t - 28 - (y + 19) : undefined]);
+        // etq "bloque": la etiqueta queda fija sobre el bloque (o bajo él), no encima del texto que se escribe
+        pistas[c].push([t, q.right - caja.left + 1, y, etq === "bloque" ? (cabeArriba ? b.t - 28 - (y + 19) : b.b + 6 - (y + 20)) : undefined]);
       });
     },
     letras(c, el, t0, t1, etq) {
@@ -305,47 +674,191 @@ function crearPelicula(api, sec, def, { rapido }) {
     aparece(el, t, dur) {
       visuales.push(crea(el, null, { opacity: [SOMBRA, 1] }, Math.max(0, t), Math.max(0, t) + dur));
     },
+
+    /* ----- Piezas de las escenas descritas con datos (todas efímeras: al terminar, .esc-ok devuelve el aspecto real) ----- */
+    capa(clase, l, t, w, hg) {
+      const d = document.createElement("div");
+      d.className = `arma-capa ${clase}`.trim();
+      d.style.setProperty("left", `${l}px`);
+      d.style.setProperty("top", `${t}px`);
+      d.style.setProperty("width", `${w}px`);
+      d.style.setProperty("height", `${hg}px`);
+      capa.append(d);
+      return d;
+    },
+    /* Línea suelta (capa) de x0 a x1 en y; `atras`: la traza de derecha a izquierda. */
+    capaLinea(c, x0, x1, y, t0, t1, clase, atras) {
+      const d = h.capa(`${clase} ${atras ? "arma-capa--der" : ""}`, x0, y, x1 - x0, 1);
+      efimeras.push(crea(d, null, { transform: ["scaleX(0)", "scaleX(1)"] }, t0, t1));
+      h.punto(c, t0, atras ? x1 : x0, y);
+      h.punto(c, t1, atras ? x0 : x1, y);
+    },
+    /* Marcas de corte: cada una se pega al llegar el cursor. */
+    marcas(c, el, esq, t0, t1) {
+      const q = r(el);
+      const sitios = [[q.l, q.t], [q.r, q.t], [q.l, q.b], [q.r, q.b]]; // nw, ne, sw, se (el orden del HTML)
+      const orden = [0, 1, 3, 2];
+      const M = (t1 - t0) / 4;
+      orden.forEach((k, n) => {
+        const t = t0 + n * M;
+        h.punto(c, t, sitios[k][0], sitios[k][1]);
+        if (esq[k]) efimeras.push(crea(esq[k], null, { opacity: [SOMBRA, 1], transform: ["scale(2.2)", "scale(1)"] }, t, t + M * 0.8));
+      });
+      h.punto(c, t1, sitios[orden[3]][0], sitios[orden[3]][1]);
+    },
+    /* Tarjeta u hoja: el cursor recorre el borde y el anillo (el mismo del estado final) se dibuja detrás; luego la sombra y las marcas. */
+    tarjeta(c, el, t0, t1, esq) {
+      const q = r(el);
+      const w = q.w;
+      const hg = q.h;
+      const k = (t1 - t0) / (esq.length ? 720 : 450);
+      const T = 85 * k;
+      const S = 110 * k;
+      const M = 70 * k;
+      const anillo = (kf, dt) => efimeras.push(crea(h.capa("arma-capa--anillo", q.l, q.t, w, hg), null, { clipPath: kf }, t0 + dt, t0 + dt + T));
+      anillo([`inset(-2px ${w + 2}px ${hg - 4}px -2px)`, `inset(-2px -2px ${hg - 4}px -2px)`], 0);
+      anillo([`inset(-2px -2px ${hg + 2}px ${w - 4}px)`, `inset(-2px -2px -2px ${w - 4}px)`], T);
+      anillo([`inset(${hg - 4}px -2px -2px ${w + 2}px)`, `inset(${hg - 4}px -2px -2px -2px)`], 2 * T);
+      anillo([`inset(${hg + 2}px ${w - 4}px -2px -2px)`, `inset(-2px ${w - 4}px -2px -2px)`], 3 * T);
+      [[0, q.l, q.t], [T, q.r, q.t], [2 * T, q.r, q.b], [3 * T, q.l, q.b], [4 * T, q.l, q.t]].forEach(([dt, x, y]) => h.punto(c, t0 + dt, x, y));
+      efimeras.push(crea(h.capa("arma-capa--sombra", q.l, q.t, w, hg), null, { opacity: [0, 1] }, t0 + 4 * T, t0 + 4 * T + S));
+      let fin = 4 * T + S;
+      if (esq.length) {
+        const sitios = [[q.l, q.t], [q.r, q.t], [q.l, q.b], [q.r, q.b]];
+        [0, 1, 3, 2].forEach((kk) => {
+          h.punto(c, t0 + fin, sitios[kk][0], sitios[kk][1]);
+          if (esq[kk]) efimeras.push(crea(esq[kk], null, { opacity: [SOMBRA, 1], transform: ["scale(2.2)", "scale(1)"] }, t0 + fin, t0 + fin + M * 0.8));
+          fin += M;
+        });
+      }
+      h.punto(c, t0 + fin, q.l, q.t);
+    },
+    /* Imagen que se revela en diagonal: una máscara de dos tonos (sombra / plena) cuyo frente sigue al cursor de la esquina de arriba a la de abajo. */
+    mascara(c, img, t0, t1) {
+      const q = r(img);
+      efimeras.push(crea(img, null, { maskPosition: ["75% 75%", "25% 25%"] }, t0, t1));
+      h.punto(c, t0, q.l, q.t);
+      h.punto(c, t1, q.r, q.b);
+    },
+    /* Contador ::before (el número) de un bloque: pasa de sombra a tinta cuando el cursor llega. */
+    numero(c, el, t0, t1) {
+      const q = r(el);
+      const cs = getComputedStyle(el);
+      efimeras.push(crea(el, "::before", { opacity: [SOMBRA, 1] }, t0, t1));
+      h.punto(c, t0, q.l + parseFloat(cs.paddingLeft) + 8, q.t + parseFloat(cs.paddingTop) + 16);
+      h.punto(c, t1, q.l + parseFloat(cs.paddingLeft) + 8, q.t + parseFloat(cs.paddingTop) + 16);
+    },
+    /* Línea naranja bajo el número de una hoja. */
+    raya(c, el, t0, t1) {
+      const q = r(el);
+      const cs = getComputedStyle(el);
+      const pb = getComputedStyle(el, "::before");
+      const y = q.t + parseFloat(cs.paddingTop) + parseFloat(pb.height) + parseFloat(pb.paddingBottom);
+      h.trazo(c, el, "::after", q.l + parseFloat(cs.paddingLeft), q.r - parseFloat(cs.paddingRight), y, t0, t1);
+    },
+    /* Resaltado de la fila del diagnóstico (una capa por celda; en celular, dos mitades de la fila). */
+    resalta(c, fila, t0, t1) {
+      const f = r(fila);
+      const dur = t1 - t0;
+      const clip = { clipPath: ["inset(0 100% 0 0)", "inset(0 0 0 0)"] };
+      if (matchMedia("(max-width: 639.98px)").matches) {
+        efimeras.push(crea(fila, "::before", clip, t0, t0 + dur / 2));
+        efimeras.push(crea(fila, "::after", clip, t0 + dur / 2, t1));
+      } else
+        [...fila.children].forEach((celda) => {
+          const q = r(celda);
+          efimeras.push(crea(celda, "::after", clip, t0 + ((q.l - f.l) / f.w) * dur, t0 + ((q.r - f.l) / f.w) * dur));
+        });
+      h.punto(c, t0, f.l, f.cy);
+      h.punto(c, t1, f.r, f.cy);
+    },
   };
   def.secuencia(h, def);
 
   /* Cursores: un recorrido por cursor, con la misma línea de tiempo que lo demás. */
-  const cursores = [];
+  const posEn = (pts, t) => {
+    // Dónde está (y si se ve) un cursor en el instante t, según su recorrido: entre dos gestos lejanos en el tiempo sale y vuelve a entrar.
+    if (t < pts[0][0] - SALIDA || t > pts[pts.length - 1][0] + SALIDA) return null;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const q = pts[i + 1];
+      if (!q) return [p[1], p[2]];
+      if (t <= q[0]) {
+        if (q[0] - p[0] > SALTO) return t <= p[0] + SALIDA ? [p[1], p[2]] : t >= q[0] - SALIDA ? [q[1], q[2]] : null;
+        const k = q[0] === p[0] ? 1 : (t - p[0]) / (q[0] - p[0]);
+        return [p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+      }
+    }
+    return null;
+  };
   if (!rapido) {
+    pistas.forEach((pts) => pts.sort((a, b) => a[0] - b[0]));
+    // Si las etiquetas (o las flechas) de dos cursores se tocan, la del cursor de número mayor cambia de sitio mientras dure el roce:
+    // 0 = junto a la flecha (abajo a la derecha), 1 = arriba, 2 = a la izquierda, 3 = arriba a la izquierda. Se decide cada 30 ms.
+    const modo = pistas.map(() => []);
+    if (generica) {
+      const W = 78; // «Procesos» ≈ 78 px a 14 px de fuente; los demás son más cortos
+      const caja4 = (x, y, m) => [m >= 2 ? x - W - 18 : x - 1, m % 2 ? y - 28 : y - 1, m >= 2 ? x + 17 : x + 15 + W, m % 2 ? y + 24 : y + 46];
+      const choca = (a, b) => a[0] < b[2] + 4 && b[0] < a[2] + 4 && a[1] < b[3] + 4 && b[1] < a[3] + 4;
+      for (let k = 0, t = 0; t <= D; k++, t += 30) {
+        const pos = pistas.map((pts) => (pts.length ? posEn(pts, t) : null));
+        for (let c = 0; c < 3; c++) {
+          modo[c][k] = 0;
+          if (!pos[c] || rotulos[c]) continue;
+          for (const m of [0, 1, 2, 3]) {
+            modo[c][k] = m;
+            const mia = caja4(pos[c][0], pos[c][1], m);
+            let libre = true;
+            for (let a = 0; a < c; a++) if (pos[a] && choca(caja4(pos[a][0], pos[a][1], modo[a][k]), mia)) libre = false;
+            if (libre) break;
+          }
+        }
+      }
+    }
     pistas.forEach((pts, c) => {
       if (!pts.length) return;
-      pts.sort((a, b) => a[0] - b[0]);
       const cur = api.crearCursor(api.ROLES[c]);
       if (rotulos[c] === "arriba") cur.etiqueta.style.top = "-26px";
       capa.append(cur.el);
-      cursores.push(cur);
       const kf = [];
-      const kfEtiqueta = []; // la etiqueta pasa a la izquierda de la flecha cuando se saldría de la sección por la derecha
       const anchoEt = cur.etiqueta.offsetWidth;
       let ult = -Infinity;
-      const mete = (t, x, y, o, dy = 0) => {
+      const mete = (t, x, y, o) => {
         const tt = Math.max(ult + 0.01, clamp(t, 0, D));
         ult = tt;
         kf.push({ offset: tt / D, transform: `translate(${(x - 1).toFixed(1)}px, ${(y - 1).toFixed(1)}px)`, opacity: o });
-        const dx = x + 15 + anchoEt > caja.width - 6 ? -(anchoEt + 18) : 0; // pasa a la izquierda de la flecha si se saldría de la sección
-        kfEtiqueta.push({ offset: tt / D, transform: `translate(${dx}px, ${dy.toFixed(1)}px)` });
       };
       let prev = null;
-      pts.forEach(([t, x, y, dy]) => {
+      pts.forEach(([t, x, y]) => {
         if (!prev) {
-          mete(0, x, y, 0, dy);
-          mete(t - SALIDA, x, y, 0, dy);
-          mete(t, x, y, 1, dy);
+          mete(0, x, y, 0);
+          mete(t - SALIDA, x, y, 0);
+          mete(t, x, y, 1);
         } else if (t - prev[0] > SALTO) {
-          mete(prev[0] + SALIDA, prev[1], prev[2], 0, prev[3]);
-          mete(t - SALIDA, x, y, 0, dy);
-          mete(t, x, y, 1, dy);
-        } else mete(t, x, y, 1, dy);
-        prev = [t, x, y, dy];
+          mete(prev[0] + SALIDA, prev[1], prev[2], 0);
+          mete(t - SALIDA, x, y, 0);
+          mete(t, x, y, 1);
+        } else mete(t, x, y, 1);
+        prev = [t, x, y];
       });
-      mete(prev[0] + SALIDA, prev[1], prev[2], 0, prev[3]);
-      mete(D, prev[1], prev[2], 0, prev[3]);
+      mete(prev[0] + SALIDA, prev[1], prev[2], 0);
+      mete(D, prev[1], prev[2], 0);
       kf[kf.length - 1].offset = 1;
-      kfEtiqueta[kfEtiqueta.length - 1].offset = 1;
+      // La etiqueta pasa a la izquierda de la flecha cuando se saldría de la sección por la derecha, y arriba de ella si se encima con otro cursor;
+      // `dy` de cada punto la deja fija sobre (o bajo) el bloque que se escribe. Se muestrea cada 30 ms: el movimiento de la etiqueta sigue al del cursor.
+      const kfEtiqueta = [];
+      for (let k = 0, t = 0; t <= D + 30; k++, t += 30) {
+        const tt = Math.min(t, D);
+        const p = posEn(pts, tt) || [pts[0][1], pts[0][2]];
+        let i = 0;
+        while (i < pts.length - 1 && pts[i + 1][0] <= tt) i++;
+        const dyBase = pts[i][3] ?? 0;
+        const m = modo[c][k] || 0;
+        const dx = m >= 2 || p[0] + 15 + anchoEt > caja.width - 6 ? -(anchoEt + 18) : 0; // a la izquierda si se saldría de la sección por la derecha
+        const dy = dyBase || (m % 2 ? -46 : 0);
+        kfEtiqueta.push({ offset: Math.min(1, tt / D), transform: `translate(${dx}px, ${dy.toFixed(1)}px)` });
+        if (tt >= D) break;
+      }
       efimeras.push(cur.el.animate(kf, { duration: D, fill: "both", easing: "linear" }));
       efimeras.push(cur.etiqueta.animate(kfEtiqueta, { duration: D, fill: "both", easing: "linear" }));
     });
@@ -354,7 +867,7 @@ function crearPelicula(api, sec, def, { rapido }) {
   return {
     def,
     capa,
-    visuales,
+    visuales: generica ? [] : visuales,
     clones,
     reloj,
     quitar() {
@@ -372,75 +885,95 @@ function crearPelicula(api, sec, def, { rapido }) {
 }
 
 /* ---------------------------------------------------------------------------------------------
-   Motor: detecta cuándo una escena está acomodada y la corre
+   Motor: detecta cuándo una escena está acomodada y la corre (una a la vez en toda la página)
    --------------------------------------------------------------------------------------------- */
+function rectDe([a, b]) {
+  const qa = a.getBoundingClientRect();
+  const qb = b.getBoundingClientRect();
+  return { top: qa.top, bottom: qb.bottom, h: qb.bottom - qa.top };
+}
+
 export function iniciarEscenas(api) {
-  const sec = document.getElementById("sistemas");
-  if (!sec || !html.classList.contains("js-escenas")) return null;
-  const armadas = new Set(); // banderas ya armadas (una vez por carga; sin memoria entre cargas)
-  const visualesGlobal = []; // animaciones de líneas/marcas que sostienen el estado final hasta que la sección queda armada
-  const clonesGlobal = []; // copias de la línea de etapas (la «tinta») que van con esas animaciones
-  let viva = null; // { def, peli, token }
+  if (!html.classList.contains("js-escenas")) return null;
+  const secs = SECCIONES.map((conf) => {
+    const sec = document.querySelector(conf.sel);
+    return sec ? { conf, sec, armadas: new Set(), visuales: [], clones: [], defs: [] } : null;
+  }).filter(Boolean);
+  if (!secs.length) return null;
+  let viva = null; // { def, peli, t0 }
   let apagado = false;
   let reloj = 0;
   let relojLargo = 0;
+  let reintento = 0;
   const token = { escena: true };
-  const lista = () => escenasDe();
-  const hecha = (def) => def.banderas.every((b) => armadas.has(b));
-  const algunaHecha = (def) => def.banderas.some((b) => armadas.has(b));
-  const arriba = () => parseFloat(getComputedStyle(html).scrollPaddingTop) || 88;
+  const todas = () => secs.flatMap((S) => S.defs);
+  const hecha = (def) => (def.banderas ? def.banderas.every((b) => def.S.armadas.has(b)) : def.listo);
+  const algunaHecha = (def) => (def.banderas ? def.banderas.some((b) => def.S.armadas.has(b)) : def.listo || def.elementos.some((e) => e.classList.contains("esc-ok")));
+  const arriba = arribaPx;
+  const margenDe = (el) => parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
 
   html.classList.add("escenas-activa"); // imán (CSS) y aviso a inicio.js: su respaldo de 4 s ya no corre
 
   /* El imán solo ACERCA: en cuanto la película de una escena arranca (o la escena queda armada), su ancla deja de atraer (esc-libre). Así una
      rueda de muescas cortas (~100 px) nunca queda atrapada: salir de una escena no cuesta nada y solo atraen las escenas que faltan por armar. */
   const llegadas = new Set(); // escenas cuyo ancla ya llegó a su sitio: el imán ya cumplió y suelta, aunque la rueda siga girando sin pausa
-  const imanes = () => lista().forEach((def) => def.ancla(sec).classList.toggle("esc-libre", llegadas.has(def.id) || algunaHecha(def) || !!(viva && viva.def === def)));
-  const armar = (def) => {
-    def.banderas.forEach((b) => {
-      armadas.add(b);
-      sec.classList.add(`esc-${b}`);
+  const imanes = () =>
+    todas().forEach((def) => {
+      const an = def.ancla();
+      if (an) an.classList.toggle("esc-libre", llegadas.has(def.id) || algunaHecha(def) || !!(viva && viva.def === def));
     });
-    sec.setAttribute("data-escenas", [...armadas].sort().join(","));
-    if (armadas.size >= 3) {
-      sec.classList.add("armada"); // el CSS de siempre deja de ocultar líneas y marcas: el estado final es el natural
-      limpiarVisuales();
+  const armar = (def) => {
+    const S = def.S;
+    if (def.banderas) {
+      def.banderas.forEach((b) => {
+        S.armadas.add(b);
+        S.sec.classList.add(`esc-${b}`);
+      });
+      S.sec.setAttribute("data-escenas", [...S.armadas].sort().join(","));
+    } else {
+      def.elementos.forEach((e) => e.classList.add("esc-ok"));
+      def.listo = true;
+      S.sec.setAttribute("data-escenas", S.defs.filter(hecha).map((d) => d.id).join(","));
+    }
+    if (S.defs.every(hecha)) {
+      S.sec.classList.add("armada"); // el CSS de siempre deja de ocultar líneas y marcas: el estado final es el natural
+      limpiarVisuales(S);
     }
     imanes();
   };
-  function limpiarVisuales() {
-    visualesGlobal.forEach((a) => {
+  function limpiarVisuales(S) {
+    S.visuales.forEach((a) => {
       try {
         a.cancel();
       } catch (e) {
         /* nada */
       }
     });
-    visualesGlobal.length = 0;
-    clonesGlobal.forEach((el) => el.remove());
-    clonesGlobal.length = 0;
+    S.visuales.length = 0;
+    S.clones.forEach((el) => el.remove());
+    S.clones.length = 0;
   }
-
   const retener = (peli) => {
+    const S = peli.def.S;
     peli.visuales.forEach((a) => {
       try {
         a.finish();
       } catch (e) {
         /* nada */
       }
-      visualesGlobal.push(a);
+      S.visuales.push(a);
     });
-    clonesGlobal.push(...peli.clones);
+    S.clones.push(...peli.clones);
   };
+  const avisa = (def, tipo, detail) => def.sec.dispatchEvent(new CustomEvent(tipo, { bubbles: true, detail: { id: def.id, sec: def.S.conf.clave, ...detail } }));
 
   /* Completa una escena al instante: líneas y marcas en su estado final, texto visible, sin cursores. */
   function completar(def) {
     if (hecha(def)) return;
     if (viva && viva.def === def) return terminar();
-    const peli = crearPelicula(api, sec, def, { rapido: true });
-    retener(peli);
+    if (def.banderas) retener(crearPelicula(api, def.sec, def, { rapido: true }));
     armar(def);
-    sec.dispatchEvent(new CustomEvent("escena-fin", { detail: { id: def.id, ms: 0, natural: false, instantanea: true } }));
+    avisa(def, "escena-fin", { ms: 0, natural: false, instantanea: true });
   }
   function terminar() {
     if (!viva) return;
@@ -448,11 +981,17 @@ export function iniciarEscenas(api) {
     const ms = Math.round(performance.now() - t0);
     viva = null;
     clearTimeout(reloj);
-    retener(peli);
-    peli.quitar();
-    armar(def);
-    sec.removeAttribute("data-escena-en-curso");
-    sec.dispatchEvent(new CustomEvent("escena-fin", { detail: { id: def.id, ms, natural: ms >= def.dur - 60 } }));
+    if (def.banderas) {
+      retener(peli);
+      peli.quitar();
+      armar(def);
+    } else {
+      armar(def); // .esc-ok devuelve el aspecto real; la capa de cursores se quita en el mismo cuadro
+      peli.quitar();
+    }
+    def.sec.removeAttribute("data-escena-en-curso");
+    html.removeAttribute("data-escena-en-curso");
+    avisa(def, "escena-fin", { ms, natural: ms >= def.dur - 60 });
     api.sesiones.delete(token);
     if (!api.sesiones.size) api.saltarOcultar(1500);
     siguiente();
@@ -463,19 +1002,14 @@ export function iniciarEscenas(api) {
     if (algunaHecha(def)) return completar(def); // quedó a medias por un cambio de tamaño: se completa
     api.saltarMostrar();
     api.sesiones.add(token);
-    const peli = crearPelicula(api, sec, def, { rapido: false });
+    const peli = crearPelicula(api, def.sec, def, { rapido: false });
     viva = { def, peli, t0: performance.now() };
-    sec.setAttribute("data-escena-en-curso", def.id);
+    def.sec.setAttribute("data-escena-en-curso", def.id);
+    html.setAttribute("data-escena-en-curso", def.id);
     imanes();
     peli.reloj.onfinish = () => viva && viva.peli === peli && terminar();
-    sec.dispatchEvent(new CustomEvent("escena-inicio", { detail: { id: def.id } }));
+    avisa(def, "escena-inicio", {});
   }
-  const rect = (def) => {
-    const [a, b] = def.tramo(sec);
-    const qa = a.getBoundingClientRect();
-    const qb = b.getBoundingClientRect();
-    return { top: qa.top, bottom: qb.bottom, h: qb.bottom - qa.top };
-  };
   const visible = (rc) => {
     const t = arriba();
     const vp = innerHeight;
@@ -487,21 +1021,21 @@ export function iniciarEscenas(api) {
   function revisar(fase) {
     if (apagado || api.estaApagado()) return;
     const t = arriba();
-    const defs = lista();
+    const defs = todas();
     for (const def of defs) {
       if (hecha(def) && !(viva && viva.def === def)) continue;
-      const rc = rect(def);
+      const rc = def.caja();
       if (rc.bottom <= t + 2) completar(def); // la pasó de largo: nada queda a medias
       else if (!llegadas.has(def.id)) {
-        const an = def.ancla(sec);
-        if (an.getBoundingClientRect().top - (t + (parseFloat(getComputedStyle(an).scrollMarginTop) || 0)) < -40) {
+        const an = def.ancla();
+        if (an && an.getBoundingClientRect().top - (t + margenDe(an)) < -40) {
           llegadas.add(def.id); // la rebasaron (más de 40 px): el imán solo jala hacia adelante, nunca de regreso. Si se queda en su sitio, la suelta la película al arrancar
           imanes();
         }
       }
     }
     if (viva) {
-      if (visible(rect(viva.def)) < 0.3) terminar(); // se fue de pantalla (hacia arriba o abajo)
+      if (visible(viva.def.caja()) < 0.3) terminar(); // se fue de pantalla (hacia arriba o abajo)
       else return;
     }
     if (fase === "scroll") return;
@@ -510,10 +1044,9 @@ export function iniciarEscenas(api) {
     let mejorD = Infinity;
     for (const def of defs) {
       if (hecha(def)) continue;
-      const rc = rect(def);
-      const ancla = def.ancla(sec);
-      const anc = ancla.getBoundingClientRect().top;
-      const dist = Math.abs(anc - (t + (parseFloat(getComputedStyle(ancla).scrollMarginTop) || 0))); // el imán la deja a scroll-padding-top + su scroll-margin-top
+      const rc = def.caja();
+      const ancla = def.ancla();
+      const dist = ancla ? Math.abs(ancla.getBoundingClientRect().top - (t + margenDe(ancla))) : 0; // el imán la deja a scroll-padding-top + su scroll-margin-top
       const vis = visible(rc);
       const acomodada = dist <= 30 && vis >= 0.6;
       const casi = fase === "largo" && vis >= 0.5; // quieta y a medias a la vista (sin imán que la acomode): arranca igual, no se queda en sombra
@@ -522,7 +1055,14 @@ export function iniciarEscenas(api) {
         mejorD = acomodada ? dist : 1e6 - vis;
       }
     }
-    if (mejor) iniciar(mejor);
+    if (!mejor) return;
+    // El motor viejo (el cierre) puede estar armando algo: no se encienden dos juegos de cursores a la vez; se reintenta.
+    if ([...api.sesiones].some((x) => x !== token)) {
+      clearTimeout(reintento);
+      reintento = setTimeout(() => revisar(fase === "scroll" ? "quieto" : fase), 300);
+      return;
+    }
+    iniciar(mejor);
   }
   function siguiente() {
     // Al terminar una escena puede haber otra ya acomodada o que quedó arriba: se revisa en el siguiente cuadro.
@@ -530,17 +1070,12 @@ export function iniciarEscenas(api) {
     reloj = setTimeout(() => revisar("quieto"), QUIETO);
   }
 
-
-  /* Composición: cada escena llena el espacio bajo la barra. Si su contenido es más bajo que la pantalla, el aire sobrante se reparte arriba y abajo
-     con márgenes reales (variables CSS por CSSOM; las reglas están en home.css) y el imán deja la escena centrada con scroll-margin-top. Así no se asoma
-     la sección siguiente cortada. En celular se mide cuántas etapas caben con el título (k) y el resto va con «Otros sistemas».
-     Corre al cargar, al terminar de cargar las fuentes y al cambiar de tamaño; nunca mientras una película corre. */
-  const MARCAS = ["--esc-sup", "--esc-inf", "--esc-m"];
-  function componer() {
-    $$(sec, ".esc-ancla, .esc-sup, .esc-inf, .esc-p2").forEach((el) => {
-      el.classList.remove("esc-ancla", "esc-libre", "esc-sup", "esc-inf", "esc-p2");
-      MARCAS.forEach((v) => el.style.removeProperty(v));
-    });
+  /* Composición de #sistemas: cada escena llena el espacio bajo la barra. Si su contenido es más bajo que la pantalla, el aire sobrante se reparte arriba y
+     abajo con márgenes reales (variables CSS por CSSOM; las reglas están en home.css) y el imán deja la escena centrada con scroll-margin-top. Así no se asoma
+     la sección siguiente cortada. En celular se mide cuántas etapas caben con el título (k) y el resto va con «Otros sistemas». */
+  function componerSistemas(S) {
+    const sec = S.sec;
+    limpiarCompuesta(sec);
     const y = (el, borde) => el.getBoundingClientRect()[borde] + scrollY;
     const A = Math.min(innerHeight, html.clientHeight || innerHeight) - arriba(); // alto útil bajo la barra
     const h2 = $(sec, "h2");
@@ -551,10 +1086,6 @@ export function iniciarEscenas(api) {
     const padArr = y(h2, "top") - y(sec, "top");
     const padAbj = y(sec, "bottom") - y(filas, "bottom");
     const mProceso = parseFloat(getComputedStyle(proceso).marginBottom) || 0;
-    const poner = (el, cls, vars) => {
-      if (cls) el.classList.add(cls);
-      Object.entries(vars).forEach(([k, v]) => el.style.setProperty(k, `${Math.max(0, Math.round(v))}px`));
-    };
     const ancla = (el, m) => poner(el, "esc-ancla", { "--esc-m": m });
     let k = 6;
     if (esChico()) {
@@ -603,15 +1134,22 @@ export function iniciarEscenas(api) {
     if (B2 > padAbj) poner(filas, "esc-inf", { "--esc-inf": B2 - padAbj });
     sec.classList.add("esc-compuesta");
     sec.dataset.escK = String(k);
+    S.defs = escenasDe().map((d) => ({ ...d, S, sec, ancla: () => d.ancla(sec), caja: () => rectDe(d.tramo(sec)) }));
+  }
+  function componer(S) {
+    if (S.conf.sistemas) componerSistemas(S);
+    else componerGenerica(S);
     imanes();
   }
+  const componerTodas = () => secs.forEach(componer);
 
-  const cerca = () => {
-    const q = sec.getBoundingClientRect();
-    return q.bottom > -innerHeight && q.top < innerHeight * 2;
-  };
+  const cerca = () =>
+    secs.some((S) => {
+      const q = S.sec.getBoundingClientRect();
+      return q.bottom > -innerHeight && q.top < innerHeight * 2;
+    });
   const alScroll = () => {
-    if (armadas.size >= 3 && !viva) return;
+    if (!viva && secs.every((S) => S.sec.classList.contains("armada"))) return;
     if (!cerca() && !viva) return;
     revisar("scroll");
     clearTimeout(reloj);
@@ -628,8 +1166,8 @@ export function iniciarEscenas(api) {
     clearTimeout(relojLargo);
     relojLargo = setTimeout(() => revisar("largo"), QUIETO_LARGO);
   });
-  // Foco de teclado dentro de la sección: todo armado al instante.
-  sec.addEventListener("focusin", () => lista().forEach(completar), true);
+  // Foco de teclado dentro de una sección: toda ella armada al instante.
+  secs.forEach((S) => S.sec.addEventListener("focusin", () => S.defs.forEach(completar), true));
   // Rotar o cambiar de tamaño: lo que corre se completa y los recorridos se recalculan al arrancar la siguiente.
   let ancho0 = innerWidth;
   let alto0 = innerHeight;
@@ -638,17 +1176,27 @@ export function iniciarEscenas(api) {
     ancho0 = innerWidth;
     alto0 = innerHeight;
     if (viva) terminar();
-    componer();
+    componerTodas();
     clearTimeout(relojLargo);
     relojLargo = setTimeout(() => revisar("largo"), QUIETO_LARGO);
     clearTimeout(reloj);
     reloj = setTimeout(() => revisar("quieto"), QUIETO);
   });
   addEventListener("pageshow", (e) => e.persisted && viva && terminar());
+  // El hero va primero: al terminar su entrada se revisa lo que ya está a la vista.
+  if (html.classList.contains("js-entrada")) {
+    const esperaHero = new MutationObserver(() => {
+      if (html.classList.contains("js-entrada")) return;
+      esperaHero.disconnect();
+      reloj = setTimeout(() => revisar("quieto"), QUIETO);
+      relojLargo = setTimeout(() => revisar("largo"), QUIETO_LARGO);
+    });
+    esperaHero.observe(html, { attributes: true, attributeFilter: ["class"] });
+  }
   // Primera revisión: al cargar con ancla (#sistemas) o con el scroll ya restaurado.
   const inicial = () => {
-    componer();
-    document.fonts?.ready.then(() => !viva && !apagado && componer());
+    componerTodas();
+    document.fonts?.ready.then(() => !viva && !apagado && componerTodas());
     revisar("scroll");
     reloj = setTimeout(() => revisar("quieto"), 250);
     relojLargo = setTimeout(() => revisar("largo"), 700);
@@ -662,9 +1210,14 @@ export function iniciarEscenas(api) {
     if (viva) terminar();
     apagado = true;
     html.classList.remove("escenas-activa", "js-escenas");
-    [1, 2, 3].forEach((b) => sec.classList.add(`esc-${b}`));
-    armadas.add(1).add(2).add(3);
-    sec.classList.add("armada");
-    limpiarVisuales();
+    secs.forEach((S) => {
+      if (S.conf.sistemas)
+        [1, 2, 3].forEach((b) => {
+          S.sec.classList.add(`esc-${b}`);
+          S.armadas.add(b);
+        });
+      S.sec.classList.add("armada");
+      limpiarVisuales(S);
+    });
   };
 }
