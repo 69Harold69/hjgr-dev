@@ -30,16 +30,17 @@ function iniciar() {
   cuenta.append(visible, lector);
   const botones = document.createElement("div");
   botones.className = "carrusel__botones";
-  const boton = (texto, etiqueta) => {
+  botones.setAttribute("role", "group");
+  botones.setAttribute("aria-label", "Cambiar de trabajo"); // el contexto va en el grupo: el nombre de cada botón es su texto visible
+  const boton = (texto) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "boton boton--secundario carrusel__boton";
     b.textContent = texto;
-    b.setAttribute("aria-label", etiqueta);
     return b;
   };
-  const ant = boton("Anterior", "Ver el trabajo anterior");
-  const sig = boton("Siguiente", "Ver el trabajo siguiente");
+  const ant = boton("Anterior");
+  const sig = boton("Siguiente");
   botones.append(ant, sig);
   mandos.append(cuenta, botones);
 

@@ -555,7 +555,8 @@
     gap: var(--espacio-1);
   }
   .carrusel__boton:disabled {
-    opacity: 0.4;
+    opacity: 0.62; /* el texto queda en 5.6:1 sobre el fondo; lo «apagado» lo marca además el borde punteado */
+    border-style: dashed;
     cursor: default;
     transform: none;
     box-shadow: none;
