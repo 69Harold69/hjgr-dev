@@ -20,6 +20,7 @@ const esTableta = () => matchMedia("(min-width: 768px) and (max-width: 1099.98px
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const INICIO = 150; // ms: aire antes del primer gesto (el cursor entra con un fundido)
+const LINGER = 1000; // ms: al terminar una película los cursores se quedan quietos y visibles en su última posición, si no hay scroll, antes de desvanecerse
 const SALIDA = 110; // ms: fundido del cursor al entrar y salir
 const SALTO = 450; // ms: si un cursor espera más que esto entre dos gestos, sale y vuelve a entrar en vez de viajar
 const QUIETO = 100; // ms de scroll quieto para dar por acomodada la escena
@@ -555,6 +556,7 @@ function crearPelicula(api, sec, def, { rapido }) {
   capa.setAttribute("aria-hidden", "true");
   if (!rapido) sec.append(capa); // en el documento desde el inicio: la copia del texto se mide ahí
   const generica = !!def.unidades;
+  const cursoresAnim = []; // animaciones de los cursores: sobreviven a soltar() para que se queden quietos al terminar
   const efimeras = []; // letras, palabras y recorrido del cursor: se cancelan al terminar
   const visuales = generica ? efimeras : []; // #sistemas: líneas y marcas se quedan (fill) hasta que la sección queda armada
   const clones = []; // copias de la línea de etapas que la «entintan»: se quedan hasta que la sección queda armada
@@ -925,8 +927,9 @@ function crearPelicula(api, sec, def, { rapido }) {
         } else mete(t, x, y, 1);
         prev = [t, x, y];
       });
-      mete(prev[0] + SALIDA, prev[1], prev[2], 0);
-      mete(D, prev[1], prev[2], 0);
+      // Al terminar se quedan quietos y visibles en su última posición hasta el final de la película (luego, LINGER); el de «arrastra» se va con su gesto.
+      if (c === 3) mete(prev[0] + SALIDA, prev[1], prev[2], 0);
+      mete(D, prev[1], prev[2], c === 3 ? 0 : 1);
       kf[kf.length - 1].offset = 1;
       // La etiqueta pasa a la izquierda de la flecha cuando se saldría de la sección por la derecha, y arriba de ella si se encima con otro cursor;
       // `dy` de cada punto la deja fija sobre (o bajo) el bloque que se escribe. Se muestrea cada 30 ms: el movimiento de la etiqueta sigue al del cursor.
@@ -948,8 +951,8 @@ function crearPelicula(api, sec, def, { rapido }) {
         antes = { tr, dx, dy, m };
         if (tt >= D) break;
       }
-      efimeras.push(cur.el.animate(kf, { duration: D, fill: "both", easing: "linear" }));
-      efimeras.push(cur.etiqueta.animate(kfEtiqueta, { duration: D, fill: "both", easing: "linear" }));
+      cursoresAnim.push(cur.el.animate(kf, { duration: D, fill: "both", easing: "linear" }));
+      cursoresAnim.push(cur.etiqueta.animate(kfEtiqueta, { duration: D, fill: "both", easing: "linear" }));
     });
   }
   const reloj = rapido ? null : capa.animate([{ opacity: 1 }, { opacity: 1 }], { duration: D });
@@ -960,7 +963,7 @@ function crearPelicula(api, sec, def, { rapido }) {
     clones,
     reloj,
     quitar() {
-      efimeras.forEach((a) => {
+      [...efimeras, ...cursoresAnim].forEach((a) => {
         try {
           a.cancel();
         } catch (e) {
@@ -968,6 +971,21 @@ function crearPelicula(api, sec, def, { rapido }) {
         }
       });
       capa.remove();
+    },
+    /* Fin natural: se va todo lo que dibujaba la escena (copias del texto, capas de líneas y bordes) y solo quedan los cursores, quietos. */
+    soltar() {
+      efimeras.forEach((a) => {
+        try {
+          a.cancel();
+        } catch (e) {
+          /* nada */
+        }
+      });
+      [...capa.children].forEach((el) => !el.classList.contains("cursor") && el.remove());
+    },
+    desvanecer() {
+      const a = capa.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SALIDA, fill: "forwards" });
+      a.onfinish = () => this.quitar();
     },
     medidas: () => fantasmas,
   };
@@ -990,6 +1008,7 @@ export function iniciarEscenas(api) {
   }).filter(Boolean);
   if (!secs.length) return null;
   let viva = null; // { def, peli, t0 }
+  let linger = null; // { peli, y, reloj }: los cursores de la última película, quietos un rato después de terminar
   let apagado = false;
   let reloj = 0;
   let relojLargo = 0;
@@ -1065,28 +1084,42 @@ export function iniciarEscenas(api) {
     armar(def);
     avisa(def, "escena-fin", { ms: 0, natural: false, instantanea: true });
   }
-  function terminar() {
+  /* Retira los cursores que se quedaron quietos. "tiempo": se desvanecen; "scroll": también se desvanecen y el botón «Saltar» se va; "ya": se quitan al instante. */
+  function quitarLinger(modo) {
+    if (!linger) return;
+    const { peli, reloj: r } = linger;
+    linger = null;
+    clearTimeout(r);
+    if (modo === "ya") peli.quitar();
+    else peli.desvanecer();
+    if (modo === "scroll") api.saltarOcultar(0);
+  }
+  function terminar(natural = false) {
     if (!viva) return;
     const { def, peli, t0 } = viva;
     const ms = Math.round(performance.now() - t0);
     viva = null;
     clearTimeout(reloj);
+    const queda = natural && !apagado && !api.estaApagado() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sueltaOQuita = () => (queda ? peli.soltar() : peli.quitar());
     if (def.banderas) {
       retener(peli);
-      peli.quitar();
+      sueltaOQuita();
       armar(def);
     } else {
-      armar(def); // .esc-ok devuelve el aspecto real; la capa de cursores se quita en el mismo cuadro
-      peli.quitar();
+      armar(def); // .esc-ok devuelve el aspecto real; la capa de dibujo se quita en el mismo cuadro (con linger, solo quedan los cursores)
+      sueltaOQuita();
     }
+    if (queda) linger = { peli, y: scrollY, reloj: setTimeout(() => quitarLinger("tiempo"), LINGER) };
     def.sec.removeAttribute("data-escena-en-curso");
     html.removeAttribute("data-escena-en-curso");
     avisa(def, "escena-fin", { ms, natural: ms >= def.dur - 60 });
     api.sesiones.delete(token);
-    if (!api.sesiones.size) api.saltarOcultar(1500);
+    if (!api.sesiones.size) api.saltarOcultar(queda ? LINGER + SALIDA : 1500);
     siguiente();
   }
   function iniciar(def) {
+    quitarLinger("ya"); // no se encima con los cursores nuevos
     if (viva) terminar();
     if (api.estaApagado() || apagado) return completar(def);
     if (algunaHecha(def)) return completar(def); // quedó a medias por un cambio de tamaño: se completa
@@ -1097,7 +1130,7 @@ export function iniciarEscenas(api) {
     def.sec.setAttribute("data-escena-en-curso", def.id);
     html.setAttribute("data-escena-en-curso", def.id);
     imanes();
-    peli.reloj.onfinish = () => viva && viva.peli === peli && terminar();
+    peli.reloj.onfinish = () => viva && viva.peli === peli && terminar(true);
     avisa(def, "escena-inicio", {});
   }
   /* Carrusel de #trabajo: carrusel.js avisa que una tarjeta entra (botón o pista asentada). Si aún no está armada, se corre su película; el desplazamiento
@@ -1264,6 +1297,7 @@ export function iniciarEscenas(api) {
       return q.bottom > -innerHeight && q.top < innerHeight * 2;
     });
   const alScroll = () => {
+    if (linger && Math.abs(scrollY - linger.y) > 2) quitarLinger("scroll");
     if (!viva && secs.every((S) => S.sec.classList.contains("armada"))) return;
     if (!cerca() && !viva) return;
     revisar("scroll");
@@ -1290,6 +1324,7 @@ export function iniciarEscenas(api) {
     if (innerWidth === ancho0 && Math.abs(innerHeight - alto0) < 150) return; // la barra de direcciones del celular no cuenta
     ancho0 = innerWidth;
     alto0 = innerHeight;
+    quitarLinger("ya");
     if (viva) terminar();
     componerTodas();
     clearTimeout(relojLargo);
@@ -1322,6 +1357,7 @@ export function iniciarEscenas(api) {
   /* «Saltar» / Escape / reducir movimiento: la escena en curso se completa y se apaga todo (imán incluido) durante esta visita. */
   return function apagar() {
     if (apagado) return;
+    quitarLinger("ya");
     if (viva) terminar();
     apagado = true;
     html.classList.remove("escenas-activa", "js-escenas");

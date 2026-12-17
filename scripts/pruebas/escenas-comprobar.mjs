@@ -114,11 +114,11 @@ for (const ruta of ["/", "/vidrierias/", "/privacidad/"]) {
   });
   ok("durante la película el enlace de una tarjeta recibe el clic", !!en && (tapado.golpea || !tapado.visible), `en curso=${en} ${JSON.stringify(tapado)}`);
   await page.screenshot({ path: path.join(salida, "durante-pelicula.png") });
-  // Foco de teclado en un enlace de la sección: la completa al instante.
+  // Foco de teclado en un enlace de la sección: la completa al instante (las tarjetas 2 y 3 del carrusel se arman al entrar, no con este foco).
   await page.focus("#trabajo .enlace-accion");
   await espera(150);
   const t = await page.evaluate(() => ({ armada: document.querySelector("#trabajo").classList.contains("armada"), enCurso: document.documentElement.getAttribute("data-escena-en-curso") }));
-  const tenues = await page.evaluate(() => [...document.querySelectorAll("#trabajo h2, #trabajo h3, #trabajo p, #trabajo .enlace-accion")].filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.99).length);
+  const tenues = await page.evaluate(() => [...document.querySelectorAll("#trabajo h2, #trabajo li:first-child h3, #trabajo li:first-child p, #trabajo li:first-child .enlace-accion")].filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.99).length);
   ok("el foco de teclado completa la sección al instante", t.armada && !t.enCurso && tenues === 0, JSON.stringify(t) + ` tenues=${tenues}`);
   await ctx.close();
 }
