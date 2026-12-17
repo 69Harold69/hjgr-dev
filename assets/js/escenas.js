@@ -192,6 +192,7 @@ function secuenciaFinal(h, def) {
      previo        [["linea", selector, pseudo]] o [["capaTinta", selector]]: líneas que cuelgan de un contenedor y se trazan con el primer bloque.
      ok            otros elementos que también quedan a plena tinta cuando termina la escena ("&sec" = la sección).
    Todo lo que está dentro de un bloque recibe .esc-ok al terminar su escena (el CSS lo deja de ver en sombra). */
+const ROL_ARRASTRA = { clase: "arrastra", texto: "arrastra" }; // el cursor que arrastra la pista del carrusel
 const L = "letras";
 const P = "palabras";
 const GENERICAS = [
@@ -206,9 +207,10 @@ const GENERICAS = [
   {
     clave: "trabajo",
     sel: "#trabajo",
+    carrusel: true, // la escena arma solo la primera tarjeta; las demás las arma carrusel.js al entrar (secuenciaTarjeta)
     unidades: [
       { caja: "h2", escribe: [[L, "&", "bloque"]] },
-      { cada: ".trabajo", tarjeta: true, captura: ".captura__img", lineaSup: ".captura__cuerpo", escribe: [[L, "h3"], [P, ".captura__cuerpo p"], [P, ".enlace-accion"]] },
+      { cada: ".trabajo", resto: "carrusel", tarjeta: true, captura: ".captura__img", lineaSup: ".captura__cuerpo", escribe: [[L, "h3"], [P, ".captura__cuerpo p"], [P, ".enlace-accion"]] },
     ],
   },
   {
@@ -350,7 +352,12 @@ function graficosDe(h, u) {
   if (d.raya) g.push({ nat: 220, hacer: (t0, t1) => h.raya(1, u.el, t0, t1) });
   if (d.lineaSup) {
     const el = $(u.el, d.lineaSup);
-    if (el) g.push({ nat: 200, hacer: (t0, t1) => ((q) => h.trazo(1, el, "::before", q.l, q.r, q.t, t0, t1))(h.r(el)) });
+    if (el) {
+      const cs = getComputedStyle(el);
+      const vertical = parseFloat(cs.borderLeftWidth) > 0 && !(parseFloat(cs.borderTopWidth) > 0);
+      if (vertical) g.push({ nat: 200, hacer: (t0, t1) => ((q) => h.trazoV(1, el, "::before", q.l, q.t, q.b, t0, t1))(h.r(el)) });
+      else g.push({ nat: 200, hacer: (t0, t1) => ((q) => h.trazo(1, el, "::before", q.l, q.r, q.t, t0, t1))(h.r(el)) });
+    }
   }
   if (d.linea) g.push({ nat: 220, hacer: (t0, t1) => ((q) => h.trazo(1, u.el, d.linea, q.l, q.r, q.b, t0, t1))(h.r(u.el)) });
   if (d.fila) {
@@ -411,6 +418,38 @@ function secuenciaGenerica(h, def) {
 }
 const enPantallaU = (u) => enPantalla(u.el);
 
+/* Tarjeta del carrusel que entra (~1.25 s): un cursor «arrastra» la pista 450 ms (cursor 3, de derecha a izquierda si avanza) y, al llegar la tarjeta,
+   el cursor 1 dibuja (borde, captura en diagonal, línea) y el 0 escribe el texto, más rápido que la escena inicial. Las medidas son las del DESTINO:
+   el motor mide con la pista ya en su sitio final (ver el oyente de carrusel-tarjeta). */
+function secuenciaTarjeta(h, def) {
+  const det = def.det || {};
+  const u = def.unidades[0];
+  const ARR = 450; // lo que dura el arrastre (y el desplazamiento de la pista, que mueve carrusel.js)
+  const T0 = 380;
+  const FIN = 1120;
+  const pr = h.r(det.pista || u.el.closest("ul"));
+  const q = h.r(u.el);
+  const dir = det.dir || 1;
+  const run = clamp(Math.abs((det.hacia ?? 0) - (det.desde ?? 0)) || pr.w * 0.5, 140, pr.w - 160);
+  const x0 = dir > 0 ? pr.r - 90 : pr.l + 90;
+  const y = q.t + q.h * 0.35;
+  [0, 0.25, 0.5, 0.75, 1].forEach((k) => h.punto(3, k * ARR, x0 - dir * run * (1 - (1 - k) ** 3), y));
+  const gf = graficosDe(h, u);
+  let tg = 0;
+  const pg = gf.map((g) => ({ g, t0: (tg += g.nat) - g.nat, t1: tg }));
+  let ts = 0;
+  const pt = u.textos.map((tx) => {
+    const nat = natTexto(tx);
+    ts += nat + 30;
+    return { tx, t0: ts - nat - 30, t1: ts - 30 };
+  });
+  const fg = (FIN - T0) / Math.max(1, tg);
+  const ft = (FIN - T0 - 60) / Math.max(1, ts - 30);
+  pg.forEach((p) => p.g.hacer(T0 + p.t0 * fg, T0 + p.t1 * fg));
+  pt.forEach((p) => h.texto(p.tx.modo, 0, p.tx.el, T0 + 60 + p.t0 * ft, T0 + 60 + p.t1 * ft, p.tx.etq));
+  h.dur(FIN + SALIDA + 20);
+}
+
 /* ---------------------------------------------------------------------------------------------
    Composición de una sección descrita con datos: reparte en escenas, centra cada una y deja el imán
    --------------------------------------------------------------------------------------------- */
@@ -429,7 +468,29 @@ const poner = (el, cls, vars) => {
 function componerGenerica(S) {
   const { sec, conf } = S;
   limpiarCompuesta(sec);
-  const { us, huerfanos } = unidadesDe(sec, conf);
+  const hechas = unidadesDe(sec, conf);
+  const { huerfanos } = hechas;
+  const resto = hechas.us.filter((u) => u.d.resto && u.i > 0); // carrusel: tarjetas que no entran en la escena inicial
+  const us = hechas.us.filter((u) => !resto.includes(u));
+  S.extras = resto.map((u) => {
+    const def = {
+      id: `${conf.clave}-t${u.i + 1}`,
+      S,
+      sec,
+      li: u.el.closest("li"),
+      unidades: [u],
+      elementos: u.ok,
+      dur: 1250,
+      secuencia: secuenciaTarjeta,
+      ancla: () => null,
+      caja: () => {
+        const q = u.el.getBoundingClientRect();
+        return { top: q.top, bottom: q.bottom, h: q.height };
+      },
+    };
+    def.listo = u.ok.every((e) => e.classList.contains("esc-ok"));
+    return def;
+  });
   const ySec = sec.getBoundingClientRect().top;
   const A = Math.min(innerHeight, html.clientHeight || innerHeight) - arribaPx();
   const grupos = partir(us, conf.sinAncla ? 1e6 : A, ySec);
@@ -497,8 +558,8 @@ function crearPelicula(api, sec, def, { rapido }) {
   const efimeras = []; // letras, palabras y recorrido del cursor: se cancelan al terminar
   const visuales = generica ? efimeras : []; // #sistemas: líneas y marcas se quedan (fill) hasta que la sección queda armada
   const clones = []; // copias de la línea de etapas que la «entintan»: se quedan hasta que la sección queda armada
-  const pistas = [[], [], []]; // por cursor: [t, x, y, dy de la etiqueta | undefined]
-  const rotulos = ["", "", ""]; // posición de la etiqueta del cursor
+  const pistas = [[], [], [], []]; // por cursor: [t, x, y, dy de la etiqueta | undefined]
+  const rotulos = ["", "", "", ""]; // posición de la etiqueta del cursor
   const fantasmas = [];
   const crea = (el, pseudo, kf, t0, t1, easing = "linear") => el.animate(kf, { delay: t0, duration: Math.max(1, t1 - t0), fill: "both", easing, ...(pseudo ? { pseudoElement: pseudo } : {}) });
 
@@ -653,6 +714,12 @@ function crearPelicula(api, sec, def, { rapido }) {
       if (sinCursor) return;
       h.punto(c, t0, x0, y);
       h.punto(c, t1, x1, y);
+    },
+    /* Línea vertical (pseudo-elemento) que crece de y0 a y1 con el cursor en la punta (la línea entre captura y texto de la tarjeta ancha). */
+    trazoV(c, el, pseudo, x, y0, y1, t0, t1) {
+      visuales.push(crea(el, pseudo, { transform: ["scaleY(0)", "scaleY(1)"] }, t0, t1));
+      h.punto(c, t0, x, y0);
+      h.punto(c, t1, x, y1);
     },
     /* Un elemento que crece/escala a lo largo de varios instantes [t, progreso] (la línea de las etapas). */
     recorrido(raya, kf, eje) {
@@ -834,7 +901,7 @@ function crearPelicula(api, sec, def, { rapido }) {
     }
     pistas.forEach((pts, c) => {
       if (!pts.length) return;
-      const cur = api.crearCursor(api.ROLES[c]);
+      const cur = api.crearCursor(c === 3 ? ROL_ARRASTRA : api.ROLES[c]);
       if (rotulos[c] === "arriba") cur.etiqueta.style.top = "-26px";
       capa.append(cur.el);
       const kf = [];
@@ -946,6 +1013,7 @@ export function iniciarEscenas(api) {
     });
   const armar = (def) => {
     const S = def.S;
+    const todasDe = () => [...S.defs, ...(S.extras || [])];
     if (def.banderas) {
       def.banderas.forEach((b) => {
         S.armadas.add(b);
@@ -955,7 +1023,7 @@ export function iniciarEscenas(api) {
     } else {
       def.elementos.forEach((e) => e.classList.add("esc-ok"));
       def.listo = true;
-      S.sec.setAttribute("data-escenas", S.defs.filter(hecha).map((d) => d.id).join(","));
+      S.sec.setAttribute("data-escenas", todasDe().filter(hecha).map((d) => d.id).join(","));
     }
     if (S.defs.every(hecha)) {
       S.sec.classList.add("armada"); // el CSS de siempre deja de ocultar líneas y marcas: el estado final es el natural
@@ -1032,6 +1100,31 @@ export function iniciarEscenas(api) {
     peli.reloj.onfinish = () => viva && viva.peli === peli && terminar();
     avisa(def, "escena-inicio", {});
   }
+  /* Carrusel de #trabajo: carrusel.js avisa que una tarjeta entra (botón o pista asentada). Si aún no está armada, se corre su película; el desplazamiento
+     lo anima carrusel.js durante la misma película (detail.tomado). Se mide con la pista ya en su destino y se devuelve a su sitio en la misma tarea (sin pintar). */
+  document.addEventListener("carrusel-tarjeta", (e) => {
+    const det = e.detail;
+    const S = secs.find((x) => x.conf.carrusel && x.sec.contains(det.li));
+    const def = S && (S.extras || []).find((d) => d.li === det.li);
+    if (!def || hecha(def) || (viva && viva.def === def)) return;
+    if (apagado || api.estaApagado() || html.classList.contains("js-entrada") || [...api.sesiones].some((x) => x !== token) || visible(def.caja()) < 0.3) {
+      completar(def);
+      return;
+    }
+    def.det = det;
+    const mover = Math.abs(det.hacia - det.desde) > 1;
+    if (mover) det.pista.scrollLeft = det.hacia;
+    iniciar(def);
+    if (mover) det.pista.scrollLeft = det.desde;
+    det.tomado = !!viva && viva.def === def;
+  });
+  // Foco dentro de una tarjeta que aún no se arma: se arma al instante (el foco en los botones o en la pista no cuenta: conservan su película).
+  document.addEventListener("focusin", (e) => {
+    const li = e.target.closest && e.target.closest(".carrusel__pista > li");
+    if (!li) return;
+    const S = secs.find((x) => x.conf.carrusel && x.sec.contains(li));
+    (S?.extras || []).filter((d) => d.li === li).forEach(completar);
+  });
   const visible = (rc) => {
     const t = arriba();
     const vp = innerHeight;

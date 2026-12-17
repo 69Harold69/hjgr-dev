@@ -463,6 +463,100 @@
     }
   }
 
+  /* ---------- 6b. Carrusel de trabajo (prototipo) ----------
+     Base solo CSS: una pista que se desliza con dedo, rueda horizontal y teclado (tabindex="0"), con imán horizontal obligatorio.
+     El relleno de la pista deja sitio a las marcas de corte y a la sombra de las tarjetas (overflow-x recorta también en vertical);
+     los márgenes negativos lo compensan para que el ritmo de la sección no cambie. Los botones y el contador los pone carrusel.js. */
+  .carrusel__pista {
+    display: flex;
+    gap: 36px;
+    margin: -24px -20px -32px;
+    padding: 24px 20px 48px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 20px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
+  .carrusel__pista--libre {
+    scroll-snap-type: none;
+  }
+  .carrusel__pista > li {
+    flex: 0 0 86%;
+    min-width: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  @media (min-width: 768px) {
+    .carrusel__pista {
+      gap: var(--espacio-4);
+    }
+    .carrusel__pista > li {
+      flex-basis: 78%;
+    }
+  }
+  /* Escritorio: tarjeta ancha, captura a la izquierda y texto a la derecha (la captura 6/5 a pantalla completa no cabría bajo la barra). */
+  @media (min-width: 900px) {
+    .carrusel .trabajo {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    }
+    .carrusel .captura__marco {
+      position: relative;
+      aspect-ratio: 6 / 5;
+      border-radius: var(--radius) 0 0 var(--radius);
+    }
+    .carrusel .captura__marco picture {
+      position: absolute;
+      inset: 0;
+    }
+    .carrusel .captura__marco .captura__img {
+      height: 100%;
+      aspect-ratio: auto;
+    }
+    .carrusel .captura__cuerpo {
+      justify-content: center;
+      padding: var(--espacio-4);
+      border-top: 0;
+      border-left: 1px solid var(--rule);
+    }
+  }
+  /* Los controles solo existen con JavaScript; con scripting activo se reserva su fila desde el primer pintado (sin saltos). */
+  .carrusel__mandos {
+    display: none;
+  }
+  @media (scripting: enabled) {
+    .carrusel__mandos {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--espacio-2);
+      min-height: var(--toque);
+      margin-block-start: var(--espacio-2);
+    }
+  }
+  .carrusel__cuenta {
+    margin: 0;
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    font-size: var(--texto-chico);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+  }
+  .carrusel__botones {
+    display: flex;
+    gap: var(--espacio-1);
+  }
+  .carrusel__boton:disabled {
+    opacity: 0.4;
+    cursor: default;
+    transform: none;
+    box-shadow: none;
+    background-color: transparent;
+    color: var(--ink);
+  }
+
   /* ---------- 7. Cómo trabajo ---------- */
   .pasos {
     display: grid;
@@ -801,6 +895,8 @@
     .cursor--procesos { --cursor: var(--ink); }
     .cursor--backend { --cursor: var(--muted); }
     .cursor--soporte { --cursor: var(--ink); }
+    .cursor--arrastra { --cursor: var(--ink); }
+    .cursor--arrastra svg { stroke: var(--accent); }
     /* El naranja, solo como línea fina: el cursor que traza la línea de la hoja y el de los botones. */
     .cursor--procesos svg { stroke: var(--accent); }
     .cursor--procesos .cursor__rol { box-shadow: inset 0 0 0 1px var(--accent); }
@@ -1006,6 +1102,10 @@
         :is(h2, h3, p, summary, th, td, .enlace-accion:not(p > *)):not(.esc-ok) {
         opacity: var(--esc-sombra);
       }
+      /* Carrusel: las tarjetas que aún no se arman siguen en sombra aunque la sección ya esté armada (las arma carrusel.js con el motor). */
+      .js-escenas #trabajo.armada .trabajo:not(.esc-ok) :is(h3, p, .enlace-accion:not(p > *)):not(.esc-ok) {
+        opacity: var(--esc-sombra);
+      }
       /* Líneas (pseudo-elementos que dibuja un cursor) y sus sombras: el borde real se queda tenue y la tinta se dibuja encima. */
       .js-escenas :is(.problemas, .problemas__fila, .captura__cuerpo, .paso, .faq, .faq__item, .pie):not(.esc-ok) {
         position: relative;
@@ -1044,6 +1144,18 @@
       .js-escenas .faq__item:not(.esc-ok)::after { bottom: -1px; background-color: var(--rule); }
       .js-escenas .pie:not(.esc-ok) { border-top-color: color-mix(in srgb, var(--rule) 45%, transparent); }
       .js-escenas .pie:not(.esc-ok)::before { top: -1px; background-color: var(--rule); }
+      @media (min-width: 900px) {
+        .js-escenas .carrusel .captura__cuerpo:not(.esc-ok) { border-left-color: color-mix(in srgb, var(--rule) 45%, transparent); }
+        .js-escenas .carrusel .captura__cuerpo:not(.esc-ok)::before {
+          inset-inline: auto;
+          top: 0;
+          left: -1px;
+          width: 1px;
+          height: 100%;
+          transform: scaleY(0);
+          transform-origin: top;
+        }
+      }
       /* Tarjetas y hojas: sin sombra y con el borde tenue hasta que la película dibuja el anillo y la sombra (capas .arma-capa). El fondo se queda. */
       .js-escenas :is(#trabajo .captura, #como-trabajo .hoja):not(.esc-ok) {
         box-shadow: 0 0 0 1px color-mix(in srgb, var(--rule) 45%, transparent);
