@@ -496,6 +496,12 @@
       flex-basis: 78%;
     }
   }
+  /* Celular: la captura se recorta a 3/2 desde arriba (object-position: top) para que tarjeta, título y botones quepan juntos bajo la barra. */
+  @media (max-width: 767.98px) {
+    .carrusel .captura__img {
+      aspect-ratio: 3 / 2;
+    }
+  }
   /* Escritorio: tarjeta ancha, captura a la izquierda y texto a la derecha (la captura 6/5 a pantalla completa no cabría bajo la barra). */
   @media (min-width: 900px) {
     .carrusel .trabajo {

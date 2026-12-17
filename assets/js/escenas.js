@@ -496,6 +496,13 @@ function componerGenerica(S) {
   const A = Math.min(innerHeight, html.clientHeight || innerHeight) - arribaPx();
   const grupos = partir(us, conf.sinAncla ? 1e6 : A, ySec);
   grupos.forEach(asignarCarriles);
+  // Carrusel: los botones cuelgan debajo de la tarjeta; se cuentan en la altura de su escena para que el centrado los deje lejos del borde y del botón «Saltar».
+  const mandos = conf.carrusel && $(sec, ".carrusel__mandos");
+  if (mandos && getComputedStyle(mandos).display !== "none") {
+    const fondo = mandos.getBoundingClientRect().bottom - ySec + (esChico() ? 56 : 0); // en celular, además, aire para que el botón «Saltar» (abajo a la derecha) no tape «Siguiente»
+    const g = grupos.find((x) => x.us.some((u) => u.d.resto));
+    if (g && fondo > g.bottom) g.bottom = fondo;
+  }
   const cont = $(sec, ".contenedor");
   const primero = cont && cont.firstElementChild;
   const ultimo = cont && cont.lastElementChild;

@@ -67,7 +67,7 @@ function iniciar() {
     visible.textContent = `${dos(i + 1)} / ${dos(n)}`;
     lector.textContent = `Trabajo ${i + 1} de ${n}`;
     for (const [b, off, otro] of [[ant, i === 0, sig], [sig, i === n - 1, ant]]) {
-      if (off && document.activeElement === b) otro.focus(); // el foco no se pierde al deshabilitarse el botón pulsado
+      if (off && document.activeElement === b) otro.focus({ preventScroll: true }); // el foco no se pierde al deshabilitarse el botón pulsado
       b.disabled = off;
     }
   };
