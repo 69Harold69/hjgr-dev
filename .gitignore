@@ -6,5 +6,7 @@ node_modules/
 .DS_Store
 # Salidas de las pruebas (capturas, reportes)
 scripts/pruebas/salida/
+# Lo mismo si una prueba se corre desde la raíz del repo: la raíz se sirve tal cual, nada de esto debe publicarse
+/salida/
 # Tabla de códigos de /w/<código> y cualquier dato de prospectos: nunca en el repo
 privado/
