@@ -4,17 +4,17 @@ Sitio de Harold García: sistemas, automatizaciones y webs para negocios. Es el 
 
 Sitio estático, HTML, CSS y JavaScript **sin paso de build**: lo que está en el repo es lo que se sirve.
 
-> **Estado:** el repo está recién creado. Las secciones de abajo describen cómo va a funcionar; lo que todavía no existe está marcado «Pendiente» con su issue.
+> **Estado:** el sitio está publicado en https://hjgr.dev desde el 2 dic 2026. Lo que sigue pendiente está en los issues abiertos.
 
 ## Estructura
 
 | Ruta | Qué es | Estado |
 | --- | --- | --- |
-| `index.html` | Home, una sola página larga | Pendiente (#4, #5) |
+| `index.html` | Home, una sola página larga | Listo (#4, #5, #41) |
 | `vidrierias/index.html` | Página por giro. **Generada** por `scripts/giros.py` desde `index.html` y `scripts/giros/vidrierias.json`: no se edita a mano | Listo (#8) |
 | `privacidad/index.html` | Aviso de privacidad. La fecha «Vigente desde» la escribe `scripts/contacto.py` desde `aviso_vigente` de `scripts/sitio.json` (marcador `PENDIENTE` hasta publicar) | Listo (#10) |
 | `404.html`, `sitemap.xml`, `robots.txt` | Página de error y SEO técnico. Datos estructurados (JSON-LD) en la home y en cada página de giro | Listo (#9) |
-| `assets/css`, `assets/js`, `assets/fuentes`, `assets/img` | Estilos, scripts, fuentes e imágenes, todo alojado aquí | Pendiente (#3) |
+| `assets/css`, `assets/js`, `assets/fuentes`, `assets/img` | Estilos, scripts, fuentes e imágenes, todo alojado aquí | Listo (#3) |
 | `scripts/` | Herramientas (`giros.py`, `versionar.py`, `dominio.py`, `contacto.py`), datos del sitio (`sitio.json`, `hosts-externos.json`, `giros/<giro>.json`) y pruebas (`pruebas/`). El servidor no lo sirve | Listo (#2) |
 
 ## Reglas del sitio
@@ -57,12 +57,15 @@ Cada prueba descubre sola las páginas (todos los `.html`, sin `scripts/`, `node
 | `node foco.mjs` | Tabulando, cada elemento enfocable muestra un indicador de foco visible |
 | `node accesibilidad.mjs` | En 1280 y 390 px, con el árbol de accesibilidad de Chromium: títulos sin saltos, un `<main>`, nombre accesible = texto visible en `a`, `button` y `summary`, ningún foco tapado por la barra fija y «Saltar al contenido» que lleva al `<main>` |
 | `node contraste.mjs` | Contraste de todo el texto visible con píxeles reales, tema claro: 4.5:1, o 3:1 para texto grande |
-| `node animaciones.mjs` | Entrada del hero y armado de cada sección al hacer scroll, en la home y en las páginas de giro (comparten hero): cada carga (el H1 y su párrafo visibles cuadro a cuadro desde el primer pintado y el LCP es el H1), una sola vez por sección, cuando su borde superior entra ~10 % de la pantalla (con 5 % no, con 15 % sí) con cada pieza armándose cuando ella está a la vista (lector tranquilo a 333 px/s y por pasos con pausas, lector quieto, nada armado fuera de pantalla), 4 s de animación como máximo y un mínimo cercano al objetivo (2 s en escritorio y 1.9 s en celular si hay 3 o más pasos), nunca más de 3 cursores en pantalla (2 en celular), redimensionar a mitad, esquinas del trazo, texto siempre visible, solo `transform`, `opacity` y `clip-path`, scroll rápido, ancla, foco, «Saltar» (también en una sección) y Escape, movimiento reducido (también activado a mitad de una sección), sin JS, impresión a mitad de una sección y fallas simuladas |
+| `node animaciones.mjs [--solo-hero] [--solo-escenas] [--solo-saltar]` | Entrada del hero y escenas, en la home y en las páginas de giro, en 1280 y 390 px. Hero: en cada carga, el H1 y su párrafo visibles desde el primer pintado, el LCP es el H1, 3 cursores, termina en 4 s, y «Saltar», scroll o tecla la cortan en menos de 300 ms. Escenas: cada película corre una sola vez y termina sola (3 a 4 s), de 1 a 3 cursores, el texto real nunca se oculta, al final todo queda armado, las tarjetas del carrusel se arman al entrar, y «Saltar», Escape, movimiento reducido, sin JS, impresión, ancla, foco y cambio de tamaño dejan todo armado. También el botón «Saltar animación (Esc)» y las fallas simuladas del JS. Tarda unos 25 minutos |
+| `node escenas-comprobar.mjs [--salida DIR]` | Comprobaciones cortas de las escenas con capturas: consola limpia tras recorrer la página, un enlace sigue recibiendo el clic durante una película, foco, Escape, rotar a mitad y que al subir nada vuelva a animarse |
 | `node cls.mjs [--max 0]` | Layout Instability con red limitada en 360, 390 y 412 px, recorriendo toda la página (lento, con las secciones armándose, y rápido) |
 | `node lighthouse.mjs [--corridas 3]` | Móvil y escritorio, las cuatro categorías, mediana de N corridas; falla por debajo de 95 |
 | `node capturas.mjs` | Capturas de página completa en 1440, 768, 390 y 320 px en `scripts/pruebas/salida/` (ignorada por git) |
 | `python3 -I test_herramientas.py [--rapido]` | Pruebas de las propias herramientas: `fixtures/bueno` pasa todo y cada `fixtures/malos/<caso>` falla por su regla |
 | `node lib/servidor.mjs [--raiz DIR]` | Solo el servidor local, con las cabeceras de producción (también en los 404) |
+
+Herramientas de revisión, fuera de la suite (no salen con error): `grabar-hero.mjs`, `grabar-escena.mjs`, `grabar-recorrido.mjs` y `grabar-carrusel.mjs` graban video con scroll real para revisar a ojo, y `medir-rueda.mjs` informa si el imán de las escenas atrapa la rueda o el gesto táctil.
 
 Herramientas que escriben en los `.html` (todas aceptan `--check`, que no escribe y sale con 1 si algo no coincide, y `--raiz DIR`):
 
@@ -90,22 +93,22 @@ El orden importa porque `giros.py` arma cada página con lo que la plantilla tie
 
 Un giro nuevo (`fumigadoras`, `uniformes`, `distribuidoras`, `talleres`) es un archivo `scripts/giros/<giro>.json` más su `<loc>` en `sitemap.xml`; después, los cuatro comandos de arriba.
 
-**Entrada del hero y armado de secciones.** La entrada del hero sale en cada carga de la home y de las páginas de giro (arriba del todo, sin movimiento reducido). Además, cada sección se arma una sola vez por carga cuando su borde superior entra ~10 % en pantalla, con 3 cursores en pantalla como máximo (2 en celular, cola global) que arman de verdad bordes, sombras, marcas, capturas y líneas de la tabla: cada pieza se arma, con su cursor, cuando está a la vista, ≈3–3.9 s de animación por sección en escritorio y ≈2–2.5 s en celular (tope 4 s / 2.5 s); lo que queda atrás al hacer scroll rápido se arma al instante. «Saltar» (o Escape) apaga los cursores en toda la página durante esa visita. No se guarda nada en el navegador (ni `localStorage` ni cookies): en la siguiente carga vuelven. Detalle en `assets/css/LEEME.md`.
+**Entrada del hero y escenas.** La entrada del hero sale en cada carga de la home y de las páginas de giro (arriba del todo, sin movimiento reducido). Cada sección es una o varias escenas (`assets/js/escenas.js`): el texto real se ve en «sombra» (opacidad 0.18) y, cuando la escena queda acomodada por el imán de scroll (`scroll-snap` de proximidad), una película de duración fija (3 a 4 s) lo entinta con hasta 3 cursores que escriben títulos y párrafos y dibujan líneas, marcos y capturas. Cada escena corre una sola vez por carga; lo que se pasa de largo, o lo que asoma a medias al final de la página, se completa al instante. En el carrusel de «Trabajo» (`assets/js/carrusel.js`) la escena arma la primera tarjeta y las demás se arman la primera vez que entran. Al terminar, los cursores se quedan 1 s quietos si no hay scroll. «Saltar» (o Escape) apaga todo en la página durante esa visita. No se guarda nada en el navegador (ni `localStorage` ni cookies): en la siguiente carga vuelve. El cierre («¿Platicamos?») lo sigue armando el motor de `main.js`. Detalle en `assets/css/LEEME.md`.
 
 Si cambia la CSP, cámbiela en este README y en `scripts/pruebas/lib/servidor.mjs`: la regla `csp-readme` exige que sean idénticas.
 
 ## Cómo se publica
 
-Pendiente (#11, #12). En resumen:
+En resumen:
 
 1. Suite completa en verde y versionado de assets hecho.
 2. Tag `publicable-AAAA-MM-DD<letra>` sobre `main`. Un tag publicado no se mueve; una corrección es un tag nuevo.
-3. Con la aprobación de Harold para ese tag, en el clon de producción: `git fetch --tags && git checkout <tag>`. Nunca `git pull`.
+3. Con la aprobación de Harold para ese cambio, la rama `previa` se lleva a ese mismo commit y el clon de producción se pone en `origin/previa`. Nunca `git pull`.
 4. Verificación desde fuera: 200 en cada página, cabeceras, y 404 en los archivos internos.
 
 ## Cómo se deshace
 
-- **El sitio:** `git checkout <tag anterior>` en el clon de producción.
+- **El sitio:** se regresa `previa` al tag anterior y el clon de producción se pone otra vez en `origin/previa`.
 - **El servidor:** restaurar el respaldo del Caddyfile, validarlo como el usuario `caddy` y recargar. El detalle queda documentado junto con el script (#11).
 
 ## Pendientes de Harold
