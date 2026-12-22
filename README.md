@@ -95,6 +95,8 @@ Un giro nuevo (`fumigadoras`, `uniformes`, `distribuidoras`, `talleres`) es un a
 
 **Entrada del hero y escenas.** La entrada del hero sale en cada carga de la home y de las páginas de giro (arriba del todo, sin movimiento reducido). Cada sección es una o varias escenas (`assets/js/escenas.js`): el texto real se ve en «sombra» (opacidad 0.18) y, cuando la escena queda acomodada por el imán de scroll (`scroll-snap` de proximidad), una película de duración fija (3 a 4 s) lo entinta con hasta 3 cursores que escriben títulos y párrafos y dibujan líneas, marcos y capturas. Cada escena corre una sola vez por carga; lo que se pasa de largo, o lo que asoma a medias al final de la página, se completa al instante. En el carrusel de «Trabajo» (`assets/js/carrusel.js`) la escena arma la primera tarjeta y las demás se arman la primera vez que entran. Al terminar, los cursores se quedan 1 s quietos si no hay scroll. «Saltar» (o Escape) apaga todo en la página durante esa visita. No se guarda nada en el navegador (ni `localStorage` ni cookies): en la siguiente carga vuelve. El cierre («¿Platicamos?») lo sigue armando el motor de `main.js`. Detalle en `assets/css/LEEME.md`.
 
+**Año del pie.** `assets/js/anio.js` (en todas las páginas) cambia el año escrito en `<span data-anio>` por el año en curso cuando ya es mayor; sin JavaScript se ve el año escrito en el HTML.
+
 Si cambia la CSP, cámbiela en este README y en `scripts/pruebas/lib/servidor.mjs`: la regla `csp-readme` exige que sean idénticas.
 
 ## Cómo se publica
