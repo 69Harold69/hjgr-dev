@@ -5,18 +5,21 @@
     3. Sin JavaScript: todo visible (opacidad 1) y sin imán.
     4. Foco de teclado dentro de una sección la completa al instante; un enlace sigue siendo clicable DURANTE una película (nada lo tapa).
     5. «Saltar» / Escape completan todo y el botón no se queda colgado.
-  Uso (desde scripts/pruebas/):  node escenas-comprobar.mjs [--salida DIR]
+  Uso (desde scripts/pruebas/):  node escenas-comprobar.mjs [--raiz DIR] [--salida DIR]
   Las capturas van a DIR (por defecto, scripts/pruebas/salida/escenas-comprobar).
+  Si el sitio no tiene escenas (p. ej. fixtures/bueno, sin assets/js/escenas.js), no hay nada que probar.
 */
 import fs from "node:fs";
 import path from "node:path";
-import { iniciarServidor, lanzarChromium, leerArgs } from "./lib/comun.mjs";
+import { iniciarServidor, lanzarChromium, leerArgs, raizDe, salir } from "./lib/comun.mjs";
 
 const a = leerArgs();
+const raiz = raizDe(a);
+if (!fs.existsSync(path.join(raiz, "assets/js/escenas.js"))) salir(0, `OK [escenas] ${raiz} no tiene escenas: nada que probar`);
 const salida = path.resolve(a.salida && a.salida !== true ? String(a.salida) : "salida/escenas-comprobar");
 fs.mkdirSync(salida, { recursive: true });
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-const srv = await iniciarServidor();
+const srv = await iniciarServidor({ raiz });
 const nav = await lanzarChromium();
 const resultado = [];
 const ok = (nombre, bien, detalle = "") => {

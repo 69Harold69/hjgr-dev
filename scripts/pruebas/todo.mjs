@@ -3,7 +3,7 @@
   todo: UN solo comando que corre toda la suite, en orden y sin detenerse en la primera falla. Termina con
   un resumen OK/FALLA por paso y sale con 1 si cualquiera falla.
 
-  Orden: registro, validar, ocultos, sin-js, tactil, foco, accesibilidad, contraste, cls, animaciones, capturas, lighthouse, herramientas.
+  Orden: registro, validar, ocultos, sin-js, tactil, foco, accesibilidad, contraste, cls, animaciones, escenas, capturas, lighthouse, herramientas.
 
   Registro (guardia): falla si en esta carpeta (o en lib/) hay un `.mjs` o un `test_*.py` que ningún paso corre
   y que no está en EXCEPCIONES. Así una prueba nueva no queda fuera del «todo» sin que nadie lo note.
@@ -43,6 +43,7 @@ const pasos = [
   ["contraste", node, ["contraste.mjs", "--raiz", raiz]],
   ["cls", node, ["cls.mjs", "--raiz", raiz]],
   ["animaciones", node, ["animaciones.mjs", "--raiz", raiz]],
+  ["escenas", node, ["escenas-comprobar.mjs", "--raiz", raiz]],
   ["capturas", node, ["capturas.mjs", "--raiz", raiz]],
   ...(sinLh ? [] : [["lighthouse", node, ["lighthouse.mjs", "--raiz", raiz, ...(a.corridas ? ["--corridas", String(a.corridas)] : [])]]]),
   // Las herramientas mismas: fixtures/bueno pasa todo y cada fixtures/malos falla por su regla.
@@ -58,6 +59,12 @@ const EXCEPCIONES = {
   "todo.mjs": "este orquestador",
   "lib/comun.mjs": "librería compartida",
   "lib/servidor.mjs": "librería (servidor de pruebas; también `npm run servir`)",
+  // Herramientas de revisión (#41): graban video o miden para revisar a ojo; ninguna sale con error, así que no son pasos de la suite.
+  "grabar-carrusel.mjs": "herramienta de revisión: graba el carrusel de «Trabajo»",
+  "grabar-escena.mjs": "herramienta de revisión: graba una escena",
+  "grabar-hero.mjs": "herramienta de revisión: graba la entrada del hero",
+  "grabar-recorrido.mjs": "herramienta de revisión: graba un recorrido de la página con scroll real",
+  "medir-rueda.mjs": "medición a mano: informa si el imán de las escenas atrapa la rueda o el gesto táctil; imprime el resultado, no sale con error",
 };
 function sinRegistrar(carpeta) {
   const candidatos = [];
