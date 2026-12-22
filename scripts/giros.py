@@ -11,10 +11,13 @@ Qué cambia en la página de giro (todo lo demás es idéntico a la home):
     antes de las generales (`preguntas`), los tres opcionales; y el texto (y, si el dato lo trae, el enlace) de cada una de las tres filas de problemas;
   - el orden: la sección de las seis etapas (#sistemas) va antes de los problemas;
   - <title>, meta description, canonical, og:url/title/description y twitter:title/description;
-  - el JSON-LD: el nodo Service lleva la url y la descripción de esa página.
+  - el JSON-LD: el nodo Service lleva la url y la descripción de esa página (y su nombre, con `nombre_servicio`);
+  - opcionales, para que un giro hable con sus palabras: los encabezados de problemas, de etapas y de «otros sistemas»
+    (`h2_problemas`, `h2_etapas`, `titulo_otros`), los seis nombres de la hoja del hero (`hoja_etapas`) y el nombre y el texto de
+    cada una de las seis etapas (`etapas`).
 
 Los puntos sustituibles de index.html se marcan con atributos `data-giro="..."` (h1, hero, intro-etapas, faq, problemas, problema, etapas,
-json-ld); el <head> se localiza por sus nombres estándar (title, description, canonical, og:*, twitter:*). Si la
+h2-problemas, h2-etapas, titulo-otros, hoja-etapas, lista-etapas, json-ld); el <head> se localiza por sus nombres estándar (title, description, canonical, og:*, twitter:*). Si la
 plantilla ya no tiene algo de lo que el generador necesita, FALLA con un mensaje claro y no escribe nada: nunca deja una
 página a medias. Las marcas no se copian a la página generada.
 
@@ -42,7 +45,9 @@ PREFIJO_COMENTARIO = "Generado por scripts/giros.py"
 RESERVADOS = {"assets", "scripts", "privado", "privacidad", "node_modules", "404", "sitemap", "robots", "favicon"}
 RE_SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 CLAVES = {"h1", "titulo", "descripcion", "problemas"}
-CLAVES_OPCIONALES = {"hero", "intro_etapas", "preguntas"}
+CLAVES_OPCIONALES = {"hero", "intro_etapas", "preguntas", "h2_problemas", "h2_etapas", "hoja_etapas", "etapas", "titulo_otros", "nombre_servicio"}
+CLAVES_ETAPA = {"nombre", "texto"}
+ETAPAS = 6
 CLAVES_PREGUNTA = {"pregunta", "respuesta"}
 CLAVES_PROBLEMA = {"texto", "enlace"}
 CLAVES_ENLACE = {"texto", "href"}
@@ -129,9 +134,23 @@ def leer_datos(ruta, nombre):
         "titulo": texto_no_vacio(datos["titulo"], f"{donde}: titulo"),
         "descripcion": texto_no_vacio(datos["descripcion"], f"{donde}: descripcion"),
     }
-    for clave in ("hero", "intro_etapas"):
+    for clave in ("hero", "intro_etapas", "h2_problemas", "h2_etapas", "titulo_otros", "nombre_servicio"):
         if clave in datos:
             out[clave] = texto_no_vacio(datos[clave], f"{donde}: {clave}")
+    if "hoja_etapas" in datos:
+        hoja = datos["hoja_etapas"]
+        if not isinstance(hoja, list) or len(hoja) != ETAPAS:
+            raise ErrorGiros(f"{donde}: hoja_etapas debe ser una lista de {ETAPAS} nombres")
+        out["hoja_etapas"] = [texto_no_vacio(x, f"{donde}: hoja_etapas[{i}]") for i, x in enumerate(hoja, 1)]
+    if "etapas" in datos:
+        etapas = datos["etapas"]
+        if not isinstance(etapas, list) or len(etapas) != ETAPAS:
+            raise ErrorGiros(f"{donde}: etapas debe ser una lista de {ETAPAS} objetos con «nombre» y «texto»")
+        out["etapas"] = []
+        for i, e in enumerate(etapas, 1):
+            if not isinstance(e, dict) or set(e) != CLAVES_ETAPA:
+                raise ErrorGiros(f"{donde}: etapas[{i}] debe ser un objeto con «nombre» y «texto»")
+            out["etapas"].append({k: texto_no_vacio(e[k], f"{donde}: etapas[{i}].{k}") for k in sorted(CLAVES_ETAPA)})
     if "preguntas" in datos:
         preguntas = datos["preguntas"]
         if not isinstance(preguntas, list) or not preguntas:
@@ -263,6 +282,38 @@ def generar(plantilla, datos, giro):
     else:
         bloque(html, "intro-etapas", "la entrada bajo el H2 de las etapas")
 
+    # Encabezados propios (opcionales): problemas, etapas y «otros sistemas». Las marcas deben existir aunque el giro no los cambie.
+    for clave, nombre, para in [
+        ("h2_problemas", "h2-problemas", "el H2 de los tres problemas"),
+        ("h2_etapas", "h2-etapas", "el H2 de la sección de etapas"),
+        ("titulo_otros", "titulo-otros", "el título de «otros sistemas»"),
+    ]:
+        (i, a, c, f), = bloque(html, nombre, para)
+        if clave in datos:
+            html = html[:a] + esc(datos[clave]) + html[c:]
+
+    # Nombres de las seis etapas en la hoja del hero (opcional)
+    (i, a, c, f), = bloque(html, "hoja-etapas", "la lista de etapas de la hoja del hero")
+    items = list(re.finditer(r'(<li class="etapas__item">)(.*?)(</li>)', html[a:c], re.S))
+    if len(items) != ETAPAS:
+        raise ErrorGiros(f"index.html: la hoja del hero debe tener {ETAPAS} <li class=\"etapas__item\"> y tiene {len(items)}")
+    if "hoja_etapas" in datos:
+        cuerpo = html[a:c]
+        for m, nombre in reversed(list(zip(items, datos["hoja_etapas"]))):
+            cuerpo = cuerpo[: m.start()] + m.group(1) + esc(nombre) + m.group(3) + cuerpo[m.end():]
+        html = html[:a] + cuerpo + html[c:]
+
+    # Nombre y texto de cada una de las seis etapas (opcional). Solo cambia el texto: los atributos de cada <p> se conservan.
+    (i, a, c, f), = bloque(html, "lista-etapas", "la lista de las seis etapas")
+    items = list(re.finditer(r'(<p class="nombre">)(.*?)(</p>\s*<p\b[^>]*>)(.*?)(</p>)', html[a:c], re.S))
+    if len(items) != ETAPAS:
+        raise ErrorGiros(f"index.html: la sección de etapas debe tener {ETAPAS} etapas con <p class=\"nombre\"> seguido de su <p> y tiene {len(items)}")
+    if "etapas" in datos:
+        cuerpo = html[a:c]
+        for m, e in reversed(list(zip(items, datos["etapas"]))):
+            cuerpo = cuerpo[: m.start()] + m.group(1) + esc(e["nombre"]) + m.group(3) + esc(e["texto"]) + m.group(5) + cuerpo[m.end():]
+        html = html[:a] + cuerpo + html[c:]
+
     # JSON-LD
     (ji, ja, jc, jf), = bloque(html, "json-ld", "el JSON-LD")
     try:
@@ -276,6 +327,8 @@ def generar(plantilla, datos, giro):
     servicio["@id"] = f"{url}#servicio"
     servicio["url"] = url
     servicio["description"] = datos["descripcion"]
+    if "nombre_servicio" in datos:
+        servicio["name"] = datos["nombre_servicio"]
     sangria = sangria_de(html, ji)
     cuerpo = json.dumps(grafo, ensure_ascii=False, indent=2).replace("\n", "\n" + sangria + "  ")
     html = html[:ja] + "\n" + sangria + "  " + cuerpo + "\n" + sangria + html[jc:]

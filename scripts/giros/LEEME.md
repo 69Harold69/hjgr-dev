@@ -31,6 +31,12 @@ Para crear un giro nuevo (`fumigadoras`, `uniformes`, `distribuidoras`, `tallere
 | `intro_etapas` | no | Reemplaza la entrada (`<p class="seccion__intro">`) bajo el H2 de la sección de las seis etapas. No agrega ninguna sección. Si falta, queda la de la home |
 | `preguntas` | no | Lista de `{ "pregunta", "respuesta" }`. Se agregan ANTES de las preguntas generales, con el mismo marcado (`<details class="faq__item">`). No hay JSON-LD de preguntas en el sitio, así que no se toca |
 | `problemas` | sí | Exactamente 3 filas, en el orden en que se muestran |
+| `h2_problemas` | no | Reemplaza el H2 de los tres problemas («Tres problemas que veo seguido»). Úselo si en ese giro todavía no ha trabajado: el encabezado de la home afirma que los ha visto |
+| `h2_etapas` | no | Reemplaza el H2 de la sección de las seis etapas |
+| `hoja_etapas` | no | Lista de exactamente 6 nombres para la hoja del hero («Un pedido, de principio a fin») |
+| `etapas` | no | Lista de exactamente 6 `{ "nombre", "texto" }`: el nombre y la frase de cada etapa, con las palabras del giro |
+| `titulo_otros` | no | Reemplaza el título «Otros sistemas que he construido» (en un giro sin sistema propio, «Otros» afirma de más) |
+| `nombre_servicio` | no | `name` del nodo `Service` del JSON-LD. Si falta, queda el de la home |
 | `problemas[].texto` | sí | La frase de la fila |
 | `problemas[].enlace` | no | `{ "texto", "href" }`. Si falta, la fila conserva el enlace de la home (en la misma posición) |
 
@@ -55,6 +61,9 @@ La plantilla es `index.html`; los puntos sustituibles llevan `data-giro="..."`. 
 | `data-giro="problemas"` | la `<section>` de los tres problemas | delimita dónde están las filas; las etapas se colocan antes de ella |
 | `data-giro="problema"` | cada `<li>` de problema (3) | su `<p class="problemas__frase">` y su `<a>` se sustituyen |
 | `data-giro="etapas"` | la `<section id="sistemas">` | es la que sube antes de los problemas |
+| `data-giro="h2-problemas"`, `"h2-etapas"`, `"titulo-otros"` | el H2 de problemas, el H2 de etapas y el H3 de «otros sistemas» | se reemplaza su texto si el dato trae `h2_problemas`, `h2_etapas` o `titulo_otros` |
+| `data-giro="hoja-etapas"` | el `<ol class="etapas">` de la hoja del hero | sus 6 `<li>` toman los nombres de `hoja_etapas` |
+| `data-giro="lista-etapas"` | el `<ol class="proceso__lista">` | cada etapa toma `nombre` y `texto` de `etapas`; los atributos de sus `<p>` se conservan |
 | `data-giro="json-ld"` | el `<script type="application/ld+json">` | su `@graph` debe tener un único nodo `Service`; se le cambian `@id`, `url` y `description` |
 
 El `<head>` se encuentra por nombres estándar, sin marcas: `<title>`, `meta name="description"`, `link rel="canonical"`, `meta property="og:url|og:title|og:description"` y `meta name="twitter:title|twitter:description"` (cada uno exactamente una vez).

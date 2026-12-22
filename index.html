@@ -239,7 +239,7 @@
           <span class="marcas__esq marcas__esq--sw" aria-hidden="true"></span>
           <span class="marcas__esq marcas__esq--se" aria-hidden="true"></span>
           <h2 class="pedido__titulo" id="pedido-titulo">Un pedido, <span class="sin-salto">de principio a fin</span></h2>
-          <ol class="etapas">
+          <ol class="etapas" data-giro="hoja-etapas">
             <li class="etapas__item">Cotización</li>
             <li class="etapas__item">Almacén</li>
             <li class="etapas__item">Procesos</li>
@@ -254,7 +254,7 @@
 
     <section class="seccion" data-giro="problemas" aria-labelledby="problemas-titulo">
       <div class="contenedor">
-        <h2 id="problemas-titulo">Tres problemas que veo seguido</h2>
+        <h2 id="problemas-titulo" data-giro="h2-problemas">Tres problemas que veo seguido</h2>
         <ol class="problemas">
           <li class="problemas__fila" data-giro="problema">
             <p class="problemas__frase">Nadie sabe en qué va el pedido hasta que el cliente llama enojado.</p>
@@ -274,11 +274,11 @@
 
     <section class="seccion banda" id="sistemas" data-giro="etapas" aria-labelledby="sistemas-titulo">
       <div class="contenedor">
-        <h2 id="sistemas-titulo">De la cotización a la entrega, en un solo sistema</h2>
+        <h2 id="sistemas-titulo" data-giro="h2-etapas">De la cotización a la entrega, en un solo sistema</h2>
         <p class="seccion__intro" data-giro="intro-etapas">He programado sistemas que siguen cada pedido de principio a fin, y calculan cómo aprovechar mejor el material de cada proyecto.</p>
         <div class="proceso">
           <span class="proceso__linea" aria-hidden="true"></span>
-          <ol class="proceso__lista">
+          <ol class="proceso__lista" data-giro="lista-etapas">
           <li class="proceso__etapa">
             <span class="proceso__marca" aria-hidden="true"></span>
             <p class="nombre">Cotización</p>
@@ -311,7 +311,7 @@
           </li>
           </ol>
         </div>
-        <h3 class="sistemas__titulo">Otros sistemas que he construido</h3>
+        <h3 class="sistemas__titulo" data-giro="titulo-otros">Otros sistemas que he construido</h3>
         <dl class="filas">
             <div class="fila">
               <dt class="fila__etiqueta">Punto de venta multinegocio</dt>

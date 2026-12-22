@@ -1,17 +1,84 @@
 {
-  "h1": ["Cotización, lista de cortes e instalación en un solo sistema."],
+  "h1": [
+    "Cotización, lista de cortes e instalación en un solo sistema."
+  ],
   "titulo": "Sistema para carpinterías y cocinas integrales | Guadalajara",
   "descripcion": "Cotización con medidas y materiales, lista de cortes para el taller e instalaciones en un solo sistema, armado sobre como ya trabaja su carpintería.",
   "hero": "Hago sistemas a la medida para carpinterías que fabrican cocinas integrales, clósets y muebles: cotización con medidas y materiales, lista de cortes para el taller, instalaciones, anticipos y saldos, en un solo lugar.",
   "intro_etapas": "Una carpintería trabaja casi siempre igual: levantar medidas, cotizar, cobrar el anticipo, sacar la lista de cortes, cortar, armar e instalar. Ese recorrido ya lo he programado para vidrierías y talleres de aluminio. El suyo lo armo sobre cómo ya trabaja usted: sus pasos, sus nombres y sus formatos.",
   "preguntas": [
-    { "pregunta": "¿Ya ha hecho sistemas para carpinterías?", "respuesta": "Todavía no. He programado este mismo recorrido para vidrierías: cotización por medidas, cortes, taller, instalación y cobranza. Por eso empiezo con el diagnóstico de su taller." },
-    { "pregunta": "¿Tengo que cambiar mi forma de trabajar?", "respuesta": "No. Primero veo cómo cotiza, fabrica y cobra hoy, y programo sobre eso. Qué se ajusta y cuánto cuesta queda escrito en el diagnóstico." },
-    { "pregunta": "¿Sustituye mi programa de diseño?", "respuesta": "No. Usted sigue diseñando donde lo hace hoy. El sistema lleva la cotización, el taller, la instalación y la cobranza." }
+    {
+      "pregunta": "¿Ya ha hecho sistemas para carpinterías?",
+      "respuesta": "Todavía no. He programado este mismo recorrido para vidrierías: cotización por medidas, cortes, taller, instalación y cobranza. Por eso empiezo con el diagnóstico de su taller."
+    },
+    {
+      "pregunta": "¿Tengo que cambiar mi forma de trabajar?",
+      "respuesta": "No. Primero veo cómo cotiza, fabrica y cobra hoy, y programo sobre eso. Qué se ajusta y cuánto cuesta queda escrito en el diagnóstico."
+    },
+    {
+      "pregunta": "¿Sustituye mi programa de diseño?",
+      "respuesta": "No. Usted sigue diseñando donde lo hace hoy. El sistema lleva la cotización, el taller, la instalación y la cobranza."
+    }
   ],
   "problemas": [
-    { "texto": "Cada quien cotiza a su modo: el mismo mueble, dos precios.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
-    { "texto": "El cliente cambia cosas por WhatsApp y al final nadie las cobra.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
-    { "texto": "El cliente pregunta por su cocina y nadie sabe en qué etapa va.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } }
-  ]
+    {
+      "texto": "Cada quien cotiza a su modo: el mismo mueble, dos precios.",
+      "enlace": {
+        "texto": "Sistemas internos",
+        "href": "#sistemas"
+      }
+    },
+    {
+      "texto": "El cliente cambia cosas por WhatsApp y al final nadie las cobra.",
+      "enlace": {
+        "texto": "Sistemas internos",
+        "href": "#sistemas"
+      }
+    },
+    {
+      "texto": "El cliente pregunta por su cocina y nadie sabe en qué etapa va.",
+      "enlace": {
+        "texto": "Sistemas internos",
+        "href": "#sistemas"
+      }
+    }
+  ],
+  "h2_problemas": "Tres problemas comunes en una carpintería",
+  "h2_etapas": "De la cotización a la instalación, en un solo sistema",
+  "hoja_etapas": [
+    "Cotización",
+    "Anticipo",
+    "Lista de cortes",
+    "Taller",
+    "Instalación",
+    "Cobranza"
+  ],
+  "etapas": [
+    {
+      "nombre": "Cotización",
+      "texto": "Precio con medidas, materiales, herrajes e instalación, calculado siempre igual."
+    },
+    {
+      "nombre": "Anticipo",
+      "texto": "Qué se cobró, qué falta y los cambios que pidió el cliente."
+    },
+    {
+      "nombre": "Lista de cortes",
+      "texto": "Las piezas de cada mueble, para su taller o para su proveedor."
+    },
+    {
+      "nombre": "Taller",
+      "texto": "Corte, enchapado y armado: cada trabajo avanza por etapas."
+    },
+    {
+      "nombre": "Instalación",
+      "texto": "Agenda, responsable y evidencia de cada instalación."
+    },
+    {
+      "nombre": "Cobranza",
+      "texto": "Saldos por cobrar y lo que dejó cada trabajo."
+    }
+  ],
+  "titulo_otros": "Sistemas que ya he construido",
+  "nombre_servicio": "Sistemas para carpinterías y cocinas integrales"
 }
