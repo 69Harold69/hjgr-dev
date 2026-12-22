@@ -1210,6 +1210,13 @@ export function iniciarEscenas(api) {
         mejorD = acomodada ? dist : 1e6 - vis;
       }
     }
+    // Al final de la página, lo que asoma a medias ya no puede acomodarse (no queda scroll para subirlo): se completa donde está, para que nada se quede en sombra.
+    if (scrollY + innerHeight >= html.scrollHeight - 2)
+      for (const def of defs) {
+        if (def === mejor || hecha(def)) continue;
+        const rc = def.caja();
+        if (rc.bottom > t + 2 && rc.top < innerHeight && visible(rc) < 0.5) completar(def);
+      }
     if (!mejor) return;
     // El motor viejo (el cierre) puede estar armando algo: no se encienden dos juegos de cursores a la vez; se reintenta.
     if ([...api.sesiones].some((x) => x !== token)) {
