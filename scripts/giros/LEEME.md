@@ -2,7 +2,7 @@
 
 Cada archivo `scripts/giros/<giro>.json` describe una página de giro. El nombre del archivo es la ruta: `vidrierias.json` genera `/vidrierias/` (el archivo `vidrierias/index.html`). El servidor no sirve esta carpeta.
 
-Para crear un giro nuevo (`fumigadoras`, `uniformes`, `distribuidoras`, `talleres`, ...): agregue su JSON, corra `python3 scripts/giros.py` y siga el orden de «Cómo cambiar un texto» del README. No hay que tocar nada más (el `sitemap.xml` sí: agregue la URL con su `lastmod`; la regla `sitemap` avisa si falta).
+Para crear un giro nuevo (`fumigadoras`, `uniformes`, `distribuidoras`, `talleres`, ...): agregue su JSON, corra `python3 scripts/giros.py` y siga el orden de «Cómo cambiar un texto» del README. Agregue también su enlace en el pie (`index.html`, `privacidad/index.html` y `404.html`): es lo que enlaza los giros entre sí y desde la home. Fuera de eso no hay que tocar nada más (el `sitemap.xml` sí: agregue la URL con su `lastmod`; la regla `sitemap` avisa si falta).
 
 ## Esquema
 
