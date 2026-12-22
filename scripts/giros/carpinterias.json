@@ -1,0 +1,17 @@
+{
+  "h1": ["Cotización, despiece e instalación en un solo sistema."],
+  "titulo": "Sistema para carpinterías y cocinas integrales | Harold García",
+  "descripcion": "Un solo sistema para cotizar con medidas y material, sacar el despiece y saber en qué etapa va cada cocina. Para carpinterías que se organizan con Excel y WhatsApp.",
+  "hero": "Hago sistemas para carpinterías y fabricantes de cocinas integrales y clósets: cotización con medidas y materiales, despiece para el taller y agenda de instalaciones, en un solo lugar.",
+  "intro_etapas": "Un sistema para carpintería calcula el precio con las medidas, el tablero y los herrajes, manda la orden al taller con su despiece, sigue el armado y agenda la instalación. También acomoda los cortes de cada tablero para desperdiciar menos.",
+  "preguntas": [
+    { "pregunta": "¿Sustituye mi programa de diseño?", "respuesta": "No. El diseño se sigue haciendo donde usted lo hace hoy. El sistema une la cotización, el taller, la instalación y la cobranza." },
+    { "pregunta": "¿Mi gente del taller tiene que usar computadora?", "respuesta": "No. En el taller se usa desde el celular y solo se marca en qué etapa va cada pedido." },
+    { "pregunta": "¿Puedo empezar solo con el cotizador?", "respuesta": "Sí. Se puede empezar por ahí y después agregar taller e instalaciones." }
+  ],
+  "problemas": [
+    { "texto": "Cada quien cotiza a su modo y a veces se pierde dinero.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
+    { "texto": "Se desperdicia tablero porque los cortes se acomodan al ojo.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
+    { "texto": "El cliente pregunta por su cocina y nadie sabe en qué etapa va.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } }
+  ]
+}
