@@ -1,17 +1,17 @@
 {
-  "h1": ["Cotización, despiece e instalación en un solo sistema."],
-  "titulo": "Sistema para carpinterías y cocinas integrales | Harold García",
-  "descripcion": "Un solo sistema para cotizar con medidas y material, sacar el despiece y saber en qué etapa va cada cocina. Para carpinterías que se organizan con Excel y WhatsApp.",
-  "hero": "Hago sistemas para carpinterías y fabricantes de cocinas integrales y clósets: cotización con medidas y materiales, despiece para el taller y agenda de instalaciones, en un solo lugar.",
-  "intro_etapas": "Un sistema para carpintería calcula el precio con las medidas, el tablero y los herrajes, manda la orden al taller con su despiece, sigue el armado y agenda la instalación. También acomoda los cortes de cada tablero para desperdiciar menos.",
+  "h1": ["Cotización, lista de cortes e instalación en un solo sistema."],
+  "titulo": "Sistema para carpinterías y cocinas integrales | Guadalajara",
+  "descripcion": "Cotización con medidas y materiales, lista de cortes para el taller e instalaciones en un solo sistema, armado sobre como ya trabaja su carpintería.",
+  "hero": "Hago sistemas a la medida para carpinterías que fabrican cocinas integrales, clósets y muebles: cotización con medidas y materiales, lista de cortes para el taller, instalaciones, anticipos y saldos, en un solo lugar.",
+  "intro_etapas": "Una carpintería trabaja casi siempre igual: levantar medidas, cotizar, cobrar el anticipo, sacar la lista de cortes, cortar, armar e instalar. Ese recorrido ya lo he programado para vidrierías y talleres de aluminio. El suyo lo armo sobre cómo ya trabaja usted: sus pasos, sus nombres y sus formatos.",
   "preguntas": [
-    { "pregunta": "¿Sustituye mi programa de diseño?", "respuesta": "No. El diseño se sigue haciendo donde usted lo hace hoy. El sistema une la cotización, el taller, la instalación y la cobranza." },
-    { "pregunta": "¿Mi gente del taller tiene que usar computadora?", "respuesta": "No. En el taller se usa desde el celular y solo se marca en qué etapa va cada pedido." },
-    { "pregunta": "¿Puedo empezar solo con el cotizador?", "respuesta": "Sí. Se puede empezar por ahí y después agregar taller e instalaciones." }
+    { "pregunta": "¿Ya ha hecho sistemas para carpinterías?", "respuesta": "Todavía no. He programado este mismo recorrido para vidrierías: cotización por medidas, cortes, taller, instalación y cobranza. Por eso empiezo con el diagnóstico de su taller." },
+    { "pregunta": "¿Tengo que cambiar mi forma de trabajar?", "respuesta": "No. Primero veo cómo cotiza, fabrica y cobra hoy, y programo sobre eso. Qué se ajusta y cuánto cuesta queda escrito en el diagnóstico." },
+    { "pregunta": "¿Sustituye mi programa de diseño?", "respuesta": "No. Usted sigue diseñando donde lo hace hoy. El sistema lleva la cotización, el taller, la instalación y la cobranza." }
   ],
   "problemas": [
-    { "texto": "Cada quien cotiza a su modo y a veces se pierde dinero.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
-    { "texto": "Se desperdicia tablero porque los cortes se acomodan al ojo.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
+    { "texto": "Cada quien cotiza a su modo: el mismo mueble, dos precios.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
+    { "texto": "El cliente cambia cosas por WhatsApp y al final nadie las cobra.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } },
     { "texto": "El cliente pregunta por su cocina y nadie sabe en qué etapa va.", "enlace": { "texto": "Sistemas internos", "href": "#sistemas" } }
   ]
 }
